@@ -36,9 +36,10 @@ func (w *Wifi) Konfigurasi(handler http.ResponseWriter, r *http.Request) {
 		daftarPisah = []string{"103.178.146.98"}
 	}
 
-	balas.Kirim(handler, "true", "01", "", map[string]any{
-		"wifi_allowed_ip": hasil,
-		"your_ip":         ip,
-		"allowed_list":    daftarPisah,
-	})
+	balas.KirimPasangan(handler,
+		balas.Field("status", "true"),
+		balas.Field("errCode", "01"),
+		balas.Field("wifi_allowed_ip", hasil),
+		balas.Field("your_ip", ip),
+		balas.Field("allowed_list", daftarPisah))
 }

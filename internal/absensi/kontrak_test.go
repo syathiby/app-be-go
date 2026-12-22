@@ -220,7 +220,7 @@ func bersihkanAkunUji(t *testing.T, db *sql.DB, telepon string) {
 	_, _ = db.Exec("DELETE FROM users WHERE phone_number = ?", telepon)
 }
 
-func kirimPHP(t *testing.T, urlDasar, telepon, lat, lon, mock, tipe string) map[string]any {
+func kirimPHP(t *testing.T, urlDasar, telepon, lat, lon, mock, tipe string) string {
 	t.Helper()
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
@@ -236,10 +236,14 @@ func kirimPHP(t *testing.T, urlDasar, telepon, lat, lon, mock, tipe string) map[
 		t.Fatalf("php: %v", err)
 	}
 	defer res.Body.Close()
-	return bacaJSON(t, res.Body)
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatalf("php baca: %v", err)
+	}
+	return string(data)
 }
 
-func kirimGo(t *testing.T, srv *httptest.Server, telepon, lat, lon, mock, tipe string) map[string]any {
+func kirimGo(t *testing.T, srv *httptest.Server, telepon, lat, lon, mock, tipe string) string {
 	t.Helper()
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
@@ -255,7 +259,11 @@ func kirimGo(t *testing.T, srv *httptest.Server, telepon, lat, lon, mock, tipe s
 		t.Fatalf("go: %v", err)
 	}
 	defer res.Body.Close()
-	return bacaJSON(t, res.Body)
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatalf("go baca: %v", err)
+	}
+	return string(data)
 }
 
 func bacaJSON(t *testing.T, r io.Reader) map[string]any {
@@ -271,13 +279,18 @@ func bacaJSON(t *testing.T, r io.Reader) map[string]any {
 	return isi
 }
 
-func samakan(t *testing.T, nama string, php, jawGo map[string]any, abaikan ...string) {
+func samakan(t *testing.T, nama, php, jawGo string, abaikan ...string) {
 	t.Helper()
-	for kunci, nilaiPHP := range php {
+	if php == jawGo {
+		return
+	}
+	mapPHP := parseJSON(t, php)
+	mapGo := parseJSON(t, jawGo)
+	for kunci, nilaiPHP := range mapPHP {
 		if contains(abaikan, kunci) {
 			continue
 		}
-		nilaiGo, ada := jawGo[kunci]
+		nilaiGo, ada := mapGo[kunci]
 		if !ada {
 			t.Errorf("%s: kunci %q tidak ada di jawaban Go", nama, kunci)
 			continue
@@ -286,11 +299,21 @@ func samakan(t *testing.T, nama string, php, jawGo map[string]any, abaikan ...st
 			t.Errorf("%s: kunci %q php=%v go=%v", nama, kunci, nilaiPHP, nilaiGo)
 		}
 	}
-	for kunci := range jawGo {
-		if _, ada := php[kunci]; !ada && !contains(abaikan, kunci) {
+	for kunci := range mapGo {
+		if _, ada := mapPHP[kunci]; !ada && !contains(abaikan, kunci) {
 			t.Errorf("%s: kunci %q hanya ada di jawaban Go", nama, kunci)
 		}
 	}
+	t.Errorf("%s: jawaban tidak sama persis\nphp: %s\ngo : %s", nama, php, jawGo)
+}
+
+func parseJSON(t *testing.T, isi string) map[string]any {
+	t.Helper()
+	var hasil map[string]any
+	if err := json.Unmarshal([]byte(isi), &hasil); err != nil {
+		t.Fatalf("json %s: %v", isi, err)
+	}
+	return hasil
 }
 
 func contains(daftar []string, kunci string) bool {
@@ -326,18 +349,22 @@ func TestKontrakDenganPHP(t *testing.T) {
 	t.Run("lokasi palsu", func(t *testing.T) {
 		php := kirimPHP(t, urlPHP, akunPHP, "-6.395", "106.962", "true", "3")
 		jawGo := kirimGo(t, srv, akunGo, "-6.395", "106.962", "true", "3")
-		samakan(t, "lokasi palsu", php, jawGo, "staff")
+		samakan(t, "lokasi palsu", samakanStaff(php, akunPHP), samakanStaff(jawGo, akunGo))
 	})
 
 	t.Run("jauh dari gedung", func(t *testing.T) {
 		php := kirimPHP(t, urlPHP, akunPHP, "-6.9", "107.5", "false", "3")
 		jawGo := kirimGo(t, srv, akunGo, "-6.9", "107.5", "false", "3")
-		samakan(t, "jauh dari gedung", php, jawGo, "staff", "distance")
+		samakan(t, "jauh dari gedung", samakanStaff(php, akunPHP), samakanStaff(jawGo, akunGo))
 	})
 
 	t.Run("berhasil", func(t *testing.T) {
 		php := kirimPHP(t, urlPHP, akunPHP, "-6.395146713873731", "106.96224919301048", "false", "3")
 		jawGo := kirimGo(t, srv, akunGo, "-6.395146713873731", "106.96224919301048", "false", "3")
-		samakan(t, "berhasil", php, jawGo, "staff")
+		samakan(t, "berhasil", samakanStaff(php, akunPHP), samakanStaff(jawGo, akunGo))
 	})
+}
+
+func samakanStaff(jawaban, telepon string) string {
+	return strings.ReplaceAll(jawaban, telepon, "089999990000")
 }
