@@ -8,28 +8,47 @@ dipindah ke Go, sisanya tetap PHP, kontrak JSON tidak berubah sama sekali.
 
 | Potongan | Endpoint | Status |
 |---|---|---|
-| Absensi | `POST /geten/attendance/presencenormal.php` | porting selesai + uji kontrak vs PHP lulus |
-| Absensi | `GET /geten/settings/wificonfig.php` | porting selesai (dipakai alur Wi-Fi dan probe fallback) |
+| Absensi | `POST /geten/attendance/presencenormal.php` | porting selesai, uji kontrak vs PHP lulus, sudah terpasang di staging |
+| Absensi | `GET /geten/settings/wificonfig.php` | porting selesai (dipakai alur Wi-Fi dan probe fallback), sudah terpasang di staging |
+
+Belum ada routing nginx ke Go: PHP tetap melayani semua request. Instansi
+staging berjalan di `127.0.0.1:8096` (`api-go-staging.service`), produksi
+disiapkan di `127.0.0.1:8095` (`api-go.service`) tetapi belum dipasang.
 
 ## Aturan yang harus dijaga saat memporting endpoint baru
 
-1. **Kontrak JSON sama persis.** Aplikasi membaca `status`, `errCode`, `msg`, dan
-   field tambahan. Balasan PHP memakai `json_encode(array_merge($data, $extra))`:
-   field extra menimpa field dasar, jadi `status` pada jawaban sukses berisi
-   `ontime`/`late`, bukan `true`.
+1. **Kontrak JSON sama persis, byte per byte.** Balasan PHP memakai
+   `json_encode(array_merge($data, $extra))`: field extra menimpa field dasar di
+   tempatnya, jadi `status` pada jawaban sukses berisi `ontime`/`late`, bukan
+   `true`. Balasan Go disusun berurutan (lihat `internal/balasan`), dengan
+   escape `\/` dan `\uXXXX` seperti `json_encode` PHP. Uji kontrak membandingkan
+   byte, bukan hanya isi field.
 2. **Session SQL sama.** `geten/connection.php` menjalankan
    `SET SESSION sql_mode = ''`. Go harus melakukan hal yang sama lewat parameter
    DSN `sql_mode=''`, kalau tidak INSERT yang kolomnya tidak punya default
    akan gagal di Go tapi berhasil di PHP.
-3. **Zona waktu Asia/Jakarta** dan nama hari Indonesia (`Ahad`..`Sabtu`) sama.
-4. **Jarak lokasi** memakai rumus PHP apa adanya, termasuk faktor 1.609344 pada
+3. **Susunan `.env` sama.** `env_loader.php` memuat `.env` lalu menimpanya dengan
+   `.env.<APP_ENV>`. Di produksi `DB_HOST`, `DB_USER`, dan `DB_NAME` datang dari
+   `.env.production`. Go harus menirukan susunan itu, kalau tidak ia screech
+   database yang salah tanpa error yang jelas.
+4. **Zona waktu Asia/Jakarta** dan nama hari Indonesia (`Ahad`..`Sabtu`) sama,
+   termasuk kolom `created_at` di `activity_log`.
+5. **Jarak lokasi** memakai rumus PHP apa adanya, termasuk faktor 1.609344 pada
    mil laut (bukan yard). Nilai harus cocok sampai meter.
-5. **Aturan sesi absen** (`fungsi_absensi.php`): sesi terbuka, absen basi (>18 jam),
+6. **Aturan sesi absen** (`fungsi_absensi.php`): sesi terbuka, absen basi (>18 jam),
    dan pasangan logout lewat kolom `sesi`.
-6. **Satu request = satu tulisan.** Jangan menulis ulang request yang sama ke
+7. **Satu request = satu tulisan.** Jangan menulis ulang request yang sama ke
    server lain setelah gagal (berisiko dobel tulis).
-7. **Log aktivitas** (`activity_log`) tetap ditulis dengan isi yang sama supaya
-   jejak pemeriksaan staff tetap utuh.
+8. **Log aktivitas** (`activity_log`) wajib ditulis di SETIAP cabang jawaban,
+   termasuk yang ditolak, dengan `result` (`sukses`/`gagal`/`ditolak`) dan
+   `reason` yang sama seperti `reply()` PHP. Log hilang berarti jejak pemeriksaan
+   staff hilang.
+9. **Masukan tidak_valid ditiru apa adanya.** `mock` yang tidak dikirim berarti
+   `false`, angka dibaca seperti `floatval` PHP (teks bukan angka berarti 0), dan
+   body `application/x-www-form-urlencoded` boleh (PHP membaca `$_POST`).
+10. **CORS harus ada** kalau endpointnya dipakai Flutter web: `Access-Control-Allow-Origin`,
+    `Access-Control-Allow-Headers`, `Access-Control-Allow-Methods`, dan jawaban
+    untuk preflight `OPTIONS`.
 
 ## Menjalankan secara lokal
 
@@ -46,19 +65,24 @@ Port default `127.0.0.1:8095`. `GET /healthz` memeriksa koneksi database.
 go test ./...
 ```
 
-`internal/absensi/kontrak_test.go` membandingkan jawaban Go dengan jawaban PHP
-atas request yang sama (kunci tidak dikenal, lokasi palsu, lokasi terlalu jauh,
-dan absen berhasil) memakai akun uji sintetis di database lokal. Akun dan baris
-absensinya dihapus setelah test.
+Uji kontrak (`internal/absensi/kontrak_test.go` dan `kontrak_tambahan_test.go`)
+membandingkan byte jawaban Go dengan jawaban PHP atas request yang sama:
+kunci tidak dikenal, lokasi palsu, terlalu jauh, absen berhasil, `mock` tidak
+dikirim, body urlencoded, koordinat bukan angka, dan key kosong. Uji lain
+memeriksa isi `activity_log`, bentuk balasan, pembacaan `.env`, dan CORS. Akun
+uji sintetis dibuat dan dihapus oleh test itu sendiri. Uji kontrak dilewati
+otomatis kalau PHP lokal atau database lokal tidak terjangkau.
 
 ## Deploy
 
 Binary dikirim ke server, lalu `scripts/deploy.sh` dijalankan sebagai root:
 
 ```bash
-bash deploy.sh /home/hasan/api-go.tar.gz
+bash deploy.sh /home/hasan/api-go.tar.gz staging
+bash deploy.sh /home/hasan/api-go.tar.gz production
 ```
 
-Service: `deploy/api-go.service` (systemd, `GOMAXPROCS=2`, batas memori 256 MB).
-Konfigurasi DB dan `WIFI_ALLOWED_IP` dibaca dari `.env` docroot PHP yang sama,
-jadi tidak ada dua sumber kebenaran.
+Service: `deploy/api-go.service` (produksi, porta 8095) dan
+`deploy/api-go-staging.service` (staging, porta 8096). Keduanya systemd dengan
+`GOMAXPROCS=2` dan batas memori 256 MB. Konfigurasi DB dan `WIFI_ALLOWED_IP`
+dibaca dari `.env` docroot PHP yang sama, jadi tidak ada dua sumber kebenaran.
