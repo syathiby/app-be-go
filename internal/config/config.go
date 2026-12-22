@@ -4,30 +4,31 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"strconv"
+	"path/filepath"
 	"strings"
 )
 
 type Config struct {
-	DBHost         string
-	DBUser         string
-	DBPass         string
-	DBName         string
-	WifiAllowedIP  string
-	Listen         string
-	PublicBaseURL  string
-	AppEnv         string
-	DebugTimeAllow bool
+	DBHost        string
+	DBUser        string
+	DBPass        string
+	DBName        string
+	WifiAllowedIP string
+	Listen        string
+	AppEnv        string
 }
 
 func parseEnvFile(path string) (map[string]string, error) {
+	isi := map[string]string{}
 	f, err := os.Open(path)
 	if err != nil {
+		if os.IsNotExist(err) {
+			return isi, nil
+		}
 		return nil, err
 	}
 	defer f.Close()
 
-	isi := map[string]string{}
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 1024*1024), 1024*1024)
 	for sc.Scan() {
@@ -50,34 +51,48 @@ func parseEnvFile(path string) (map[string]string, error) {
 	return isi, nil
 }
 
+func appEnvDariLingkungan() string {
+	for _, kunci := range []string{"API_GO_APP_ENV", "APP_ENV"} {
+		if v := strings.TrimSpace(os.Getenv(kunci)); v != "" {
+			return strings.ToLower(v)
+		}
+	}
+	return "production"
+}
+
 func Load(envFile string) (*Config, error) {
-	isi, err := parseEnvFile(envFile)
+	dasar, err := parseEnvFile(envFile)
+	if err != nil {
+		return nil, fmt.Errorf("baca %s: %w", envFile, err)
+	}
+
+	appEnv := appEnvDariLingkungan()
+	overlay, err := parseEnvFile(filepath.Join(filepath.Dir(envFile), ".env."+appEnv))
 	if err != nil {
 		return nil, fmt.Errorf("baca %s: %w", envFile, err)
 	}
 
 	ambil := func(kunci, bawaan string) string {
-		if v, ok := isi[kunci]; ok && v != "" {
+		if v, ok := overlay[kunci]; ok {
 			return v
 		}
-		if v := strings.TrimSpace(os.Getenv(kunci)); v != "" {
+		if v, ok := os.LookupEnv(kunci); ok {
+			return v
+		}
+		if v, ok := dasar[kunci]; ok {
 			return v
 		}
 		return bawaan
 	}
 
-	debug, _ := strconv.ParseBool(ambil("APP_DEBUG_TIME", "false"))
-
 	cfg := &Config{
-		DBHost:         ambil("DB_HOST", "localhost"),
-		DBUser:         ambil("DB_USER", "root"),
-		DBPass:         ambil("DB_PASS", ""),
-		DBName:         ambil("DB_NAME", "aplikasi"),
-		WifiAllowedIP:  ambil("WIFI_ALLOWED_IP", "103.178.146.98"),
-		Listen:         ambil("API_GO_LISTEN", "127.0.0.1:8095"),
-		PublicBaseURL:  ambil("API_GO_PUBLIC_BASE", "https://aplikasi.syathiby.id"),
-		AppEnv:         ambil("APP_ENV", "production"),
-		DebugTimeAllow: debug,
+		DBHost:        ambil("DB_HOST", "localhost"),
+		DBUser:        ambil("DB_USER", "root"),
+		DBPass:        ambil("DB_PASS", ""),
+		DBName:        ambil("DB_NAME", "aplikasi"),
+		WifiAllowedIP: ambil("WIFI_ALLOWED_IP", ""),
+		Listen:        ambil("API_GO_LISTEN", "127.0.0.1:8095"),
+		AppEnv:        appEnv,
 	}
 
 	if cfg.DBName == "" {

@@ -9,6 +9,7 @@ User=hasan
 Group=hestiaadmin
 WorkingDirectory=/opt/api-go
 Environment=API_GO_ENV_FILE=/home/hestiaadmin/web/aplikasi.syathiby.id/public_html/.env
+Environment=APP_ENV=production
 Environment=GOMAXPROCS=2
 ExecStart=/opt/api-go/api-go
 Restart=always
