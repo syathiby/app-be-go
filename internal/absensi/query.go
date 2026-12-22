@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/syathiby/api-go/internal/waktu"
 )
 
 type Jadwal struct {
@@ -13,14 +16,6 @@ type Jadwal struct {
 	MulaiJam   string
 	Selesai    string
 	SelesaiJam string
-}
-
-func waktuJakarta() *time.Location {
-	loc, err := time.LoadLocation("Asia/Jakarta")
-	if err != nil {
-		return time.FixedZone("WIB", 7*3600)
-	}
-	return loc
 }
 
 func (a *Absensi) ambilPengguna(ctx context.Context, key string) (*Pengguna, error) {
@@ -54,15 +49,12 @@ func (a *Absensi) ambilPengguna(ctx context.Context, key string) (*Pengguna, err
 }
 
 func (a *Absensi) ambilGedung(ctx context.Context, tipe string) (*Gedung, error) {
-	if tipe == "" {
-		return nil, nil
-	}
 	row := a.DB.QueryRowContext(ctx, `SELECT id_jenis_asrama, name_jenis_asrama, location, area_login
 		FROM jenis_asrama WHERE id_jenis_asrama = ? LIMIT 1`, tipe)
 
 	var g Gedung
 	var lokasi sql.NullString
-	var area sql.NullFloat64
+	var area sql.NullString
 	err := row.Scan(&g.IDJenisAsrama, &g.Nama, &lokasi, &area)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -71,7 +63,10 @@ func (a *Absensi) ambilGedung(ctx context.Context, tipe string) (*Gedung, error)
 		return nil, err
 	}
 	g.Location = lokasi.String
-	g.AreaLogin = area.Float64
+	g.AreaLoginText = strings.TrimSpace(area.String)
+	if nilai, err := strconv.ParseFloat(g.AreaLoginText, 64); err == nil {
+		g.AreaLogin = nilai
+	}
 	return &g, nil
 }
 
@@ -102,9 +97,6 @@ func (a *Absensi) ambilJadwal(ctx context.Context, user *Pengguna, today, hari s
 }
 
 func (a *Absensi) hariKerja(ctx context.Context, idJenis int, hari string) (*Jadwal, error) {
-	if idJenis == 0 {
-		return nil, nil
-	}
 	row := a.DB.QueryRowContext(ctx, `SELECT start_working, finish_working FROM days
 		WHERE id_jenis_absensi = ? AND name_days = ? LIMIT 1`, idJenis, hari)
 
@@ -172,11 +164,11 @@ func loginBasi(tanggal, jam string, now time.Time) bool {
 	if strings.TrimSpace(tanggal) == "" {
 		return false
 	}
-	masuk, err := time.ParseInLocation("2006-01-02 15:04", strings.TrimSpace(tanggal+" "+jam), waktuJakarta())
+	masuk, err := time.ParseInLocation("2006-01-02 15:04", strings.TrimSpace(tanggal+" "+jam), waktu.Jakarta())
 	if err != nil {
 		return false
 	}
-	sekarang := time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), now.Minute(), 0, 0, waktuJakarta())
+	sekarang := time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), now.Minute(), 0, 0, waktu.Jakarta())
 	return sekarang.Sub(masuk) > 18*time.Hour
 }
 

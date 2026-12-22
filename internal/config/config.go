@@ -9,13 +9,18 @@ import (
 )
 
 type Config struct {
-	DBHost        string
-	DBUser        string
-	DBPass        string
-	DBName        string
-	WifiAllowedIP string
-	Listen        string
-	AppEnv        string
+	DBHost            string
+	DBUser            string
+	DBPass            string
+	DBName            string
+	WifiAllowedIP     string
+	WifiEnforce       bool
+	ProductionOrigins []string
+	AppDebug          bool
+	AppDebugTime      bool
+	AppDebugNow       string
+	Listen            string
+	AppEnv            string
 }
 
 func parseEnvFile(path string) (map[string]string, error) {
@@ -42,7 +47,12 @@ func parseEnvFile(path string) (map[string]string, error) {
 		}
 		kunci := strings.TrimSpace(baris[:pos])
 		nilai := strings.TrimSpace(baris[pos+1:])
-		nilai = strings.Trim(nilai, "\"'")
+		if len(nilai) >= 2 {
+			depan, belakang := nilai[0], nilai[len(nilai)-1]
+			if (depan == '"' && belakang == '"') || (depan == '\'' && belakang == '\'') {
+				nilai = nilai[1 : len(nilai)-1]
+			}
+		}
 		isi[kunci] = nilai
 	}
 	if err := sc.Err(); err != nil {
@@ -86,13 +96,18 @@ func Load(envFile string) (*Config, error) {
 	}
 
 	cfg := &Config{
-		DBHost:        ambil("DB_HOST", "localhost"),
-		DBUser:        ambil("DB_USER", "root"),
-		DBPass:        ambil("DB_PASS", ""),
-		DBName:        ambil("DB_NAME", "aplikasi"),
-		WifiAllowedIP: ambil("WIFI_ALLOWED_IP", ""),
-		Listen:        ambil("API_GO_LISTEN", "127.0.0.1:8095"),
-		AppEnv:        appEnv,
+		DBHost:            ambil("DB_HOST", "localhost"),
+		DBUser:            ambil("DB_USER", "root"),
+		DBPass:            ambil("DB_PASS", ""),
+		DBName:            ambil("DB_NAME", "aplikasi"),
+		WifiAllowedIP:     ambil("WIFI_ALLOWED_IP", ""),
+		WifiEnforce:       ambil("WIFI_ENFORCE", "") == "1",
+		ProductionOrigins: strings.Split(ambil("APP_PRODUCTION_ORIGINS", ""), ","),
+		AppDebug:          ambil("APP_DEBUG", "") == "true",
+		AppDebugTime:      ambil("APP_DEBUG_TIME", "") == "true",
+		AppDebugNow:       ambil("APP_DEBUG_NOW", ""),
+		Listen:            ambil("API_GO_LISTEN", "127.0.0.1:8095"),
+		AppEnv:            appEnv,
 	}
 
 	if cfg.DBName == "" {

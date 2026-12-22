@@ -1,6 +1,7 @@
 package absensi
 
 import (
+	"github.com/syathiby/api-go/internal/waktu"
 	"math"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func TestHariIndonesia(t *testing.T) {
 }
 
 func mustWaktu(v string) time.Time {
-	t, err := time.ParseInLocation("2006-01-02 15:04:05", v, waktuJakarta())
+	t, err := time.ParseInLocation("2006-01-02 15:04:05", v, waktu.Jakarta())
 	if err != nil {
 		panic(err)
 	}

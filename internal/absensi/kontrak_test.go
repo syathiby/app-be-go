@@ -49,8 +49,25 @@ func envLokal() map[string]string {
 	return isi
 }
 
+const hostPHPLokal = "http://192.168.50.100/aplikasi/geten/"
+
+func lewatiJikaLingkungLokal(t *testing.T) {
+	t.Helper()
+	env := envLokal()
+	host := strings.TrimSpace(env["DB_HOST"])
+	if host != "" && host != "localhost" && host != "127.0.0.1" && host != "::1" {
+		t.Skipf("database uji bukan lokal (DB_HOST=%s), dilewati", host)
+	}
+	res, err := http.Get(hostPHPLokal + "settings/wificonfig.php")
+	if err != nil {
+		t.Skipf("PHP lokal tidak terjangkau: %v", err)
+	}
+	defer res.Body.Close()
+}
+
 func bukaDBLokal(t *testing.T) *sql.DB {
 	t.Helper()
+	lewatiJikaLingkungLokal(t)
 	env := envLokal()
 	dsn := fmt.Sprintf("%s:%s@tcp(%s)/%s?parseTime=true&loc=Asia%%2FJakarta&charset=utf8mb4&sql_mode=''",
 		env["DB_USER"], env["DB_PASS"], env["DB_HOST"], env["DB_NAME"])
@@ -216,6 +233,7 @@ func bersihkanAkunUji(t *testing.T, db *sql.DB, telepon string) {
 	t.Helper()
 	_, _ = db.Exec("DELETE FROM attendance WHERE staff = ?", telepon)
 	_, _ = db.Exec("DELETE FROM laporan_kinerja WHERE staff = ?", telepon)
+	_, _ = db.Exec("DELETE FROM activity_log WHERE phone_number = ?", telepon)
 	_, _ = db.Exec("DELETE FROM employees WHERE name = ?", telepon)
 	_, _ = db.Exec("DELETE FROM users WHERE phone_number = ?", telepon)
 }
@@ -338,7 +356,7 @@ func TestKontrakDenganPHP(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(abs.PresenNormal))
 	defer srv.Close()
 
-	urlPHP := "http://192.168.50.100/aplikasi/geten/"
+	urlPHP := hostPHPLokal
 
 	t.Run("kunci tidak dikenal", func(t *testing.T) {
 		php := kirimPHP(t, urlPHP, "089999999999", "0", "0", "false", "3")
