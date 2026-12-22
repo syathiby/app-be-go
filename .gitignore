@@ -1,0 +1,6 @@
+api-go
+api-go.exe
+*.tar.gz
+.env
+.env.*
+tmp/
