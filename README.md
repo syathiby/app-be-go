@@ -9,11 +9,15 @@ dipindah ke Go, sisanya tetap PHP, kontrak JSON tidak berubah sama sekali.
 | Potongan | Endpoint | Status |
 |---|---|---|
 | Absensi | `POST /geten/attendance/presencenormal.php` | porting selesai, uji kontrak vs PHP lulus, sudah terpasang di staging |
-| Absensi | `GET /geten/settings/wificonfig.php` | porting selesai (dipakai alur Wi-Fi dan probe fallback), sudah terpasang di staging |
+| Absensi | `GET /geten/settings/wificonfig.php` | porting selesai (dipakai alur Wi-Fi dan probe fallback), sudah terpasang di staging dan produksi |
+| Absensi | `POST /geten/profile/logout.php` (absen pulang) | porting selesai, uji kontrak vs PHP lulus, sudah terpasang di staging dan produksi |
 
-Belum ada routing nginx ke Go: PHP tetap melayani semua request. Instansi
-staging berjalan di `127.0.0.1:8096` (`app-be-go-staging.service`), produksi
-disiapkan di `127.0.0.1:8095` (`app-be-go.service`) tetapi belum dipasang.
+Routing di produksi: `deploy/nginx-app-be-go.conf` mengalihkan dua endpoint
+(absen masuk dan absen pulang) ke Go lewat `127.0.0.1:8095`, sementara
+`/geten-go/` dipakai untuk perbandingan dengan PHP. Kode PHP tidak dihapus,
+jadi membalikkan cukup menghapus berkas include di folder conf web lalu
+reload nginx. Instansi staging berjalan di `127.0.0.1:8096` dengan berkas
+`deploy/nginx-app-be-go-staging.conf`.
 
 ## Aturan yang harus dijaga saat memporting endpoint baru
 
