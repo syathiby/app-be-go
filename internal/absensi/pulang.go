@@ -235,15 +235,16 @@ func (a *Absensi) sesiTertinggal(ctx context.Context, staff string, now time.Tim
 	defer rows.Close()
 
 	for rows.Next() {
-		var tanggal, jam string
+		var tanggal sql.NullTime
+		var jam string
 		var sesiNull sql.NullString
 		if err := rows.Scan(&tanggal, &jam, &sesiNull); err != nil {
 			return false, err
 		}
-		if !loginBasi(tanggal, jam, now) {
+		if !loginBasi(tanggalAbsensi(tanggal), jam, now) {
 			continue
 		}
-		ada, err := a.sudahLogout(ctx, staff, tanggal, strings.TrimSpace(sesiNull.String))
+		ada, err := a.sudahLogout(ctx, staff, tanggalAbsensi(tanggal), strings.TrimSpace(sesiNull.String))
 		if err != nil {
 			return false, err
 		}

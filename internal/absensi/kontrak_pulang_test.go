@@ -75,6 +75,18 @@ func sisipSesiLogin(t *testing.T, db *sql.DB, telepon string) {
 	}
 }
 
+func sisipSesiLoginBasi(t *testing.T, db *sql.DB, telepon string) {
+	t.Helper()
+	lama := waktu.Sekarang().AddDate(0, 0, -2)
+	_, err := db.Exec(`INSERT INTO attendance
+		(staff, date, hour, name_attendance, status, sesi, device)
+		VALUES (?, ?, '08:00', 'login', 'ontime', ?, 'uji-kontrak')`,
+		telepon, lama.Format("2006-01-02"), "sesi-basi-"+telepon)
+	if err != nil {
+		t.Fatalf("sisip sesi login basi: %v", err)
+	}
+}
+
 func TestKontrakPulangDenganPHP(t *testing.T) {
 	db := bukaDBLokal(t)
 	defer db.Close()
@@ -114,6 +126,16 @@ func TestKontrakPulangDenganPHP(t *testing.T) {
 		php := kirimPulangPHP(t, urlPHP, akunPHP, "-6.395146713873731", "106.96224919301048", "3")
 		jawGo := kirimPulangGo(t, srv, akunGo, "-6.395146713873731", "106.96224919301048", "3")
 		samakan(t, "berhasil", samakanStaff(php, akunPHP), samakanStaff(jawGo, akunGo))
+	})
+
+	t.Run("sesi login basi menawarkan pulang susulan", func(t *testing.T) {
+		for _, telepon := range []string{akunPHP, akunGo} {
+			_, _ = db.Exec(`DELETE FROM attendance WHERE staff = ?`, telepon)
+			sisipSesiLoginBasi(t, db, telepon)
+		}
+		php := kirimPulangPHP(t, urlPHP, akunPHP, "-6.395146713873731", "106.96224919301048", "3")
+		jawGo := kirimPulangGo(t, srv, akunGo, "-6.395146713873731", "106.96224919301048", "3")
+		samakan(t, "sesi login basi menawarkan pulang susulan", samakanStaff(php, akunPHP), samakanStaff(jawGo, akunGo))
 	})
 
 	t.Run("absen pulang kedua ditolak", func(t *testing.T) {

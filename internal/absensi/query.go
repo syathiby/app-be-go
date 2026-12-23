@@ -140,7 +140,8 @@ func (a *Absensi) sesiAktif(ctx context.Context, staff string, now time.Time) (s
 		WHERE staff = ? AND name_attendance = 'login' AND date >= ?
 		ORDER BY date DESC, hour DESC LIMIT 1`, staff, batas)
 
-	var tanggal, jam, sesi string
+	var tanggal sql.NullTime
+	var jam, sesi string
 	var sesiNull sql.NullString
 	err := row.Scan(&tanggal, &jam, &sesiNull)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -150,16 +151,24 @@ func (a *Absensi) sesiAktif(ctx context.Context, staff string, now time.Time) (s
 		return "", false, err
 	}
 	sesi = strings.TrimSpace(sesiNull.String)
+	tanggalTeks := tanggalAbsensi(tanggal)
 
-	if loginBasi(tanggal, jam, now) {
+	if loginBasi(tanggalTeks, jam, now) {
 		return "", false, nil
 	}
 
-	ada, err := a.sudahLogout(ctx, staff, tanggal, sesi)
+	ada, err := a.sudahLogout(ctx, staff, tanggalTeks, sesi)
 	if err != nil {
 		return "", false, err
 	}
 	return sesi, !ada, nil
+}
+
+func tanggalAbsensi(nilai sql.NullTime) string {
+	if !nilai.Valid {
+		return ""
+	}
+	return nilai.Time.In(waktu.Jakarta()).Format("2006-01-02")
 }
 
 func loginBasi(tanggal, jam string, now time.Time) bool {
