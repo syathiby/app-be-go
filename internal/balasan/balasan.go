@@ -15,11 +15,46 @@ type Pasangan struct {
 
 type NilaiMentah []byte
 
+// Objek is an ordered JSON object: the field order is kept exactly as given,
+// the way PHP keeps the order of an associative array.
+type Objek []Pasangan
+
+func (o Objek) MarshalJSON() ([]byte, error) {
+	return o.Bytes(), nil
+}
+
+func (o Objek) Bytes() []byte {
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	for i := range o {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		kunci, err := marshal(o[i].Kunci)
+		if err != nil {
+			continue
+		}
+		nilai, err := marshal(o[i].Nilai)
+		if err != nil {
+			nilai = []byte("null")
+		}
+		buf.Write(kunci)
+		buf.WriteByte(':')
+		buf.Write(nilai)
+	}
+	buf.WriteByte('}')
+	return buf.Bytes()
+}
+
 func MarshalNilai(nilai any) ([]byte, error) {
 	return marshal(nilai)
 }
 
 func Field(kunci string, nilai any) Pasangan {
+	return Pasangan{Kunci: kunci, Nilai: nilai}
+}
+
+func New(kunci string, nilai any) Pasangan {
 	return Pasangan{Kunci: kunci, Nilai: nilai}
 }
 
@@ -75,8 +110,22 @@ func susun(isi []Pasangan) []byte {
 }
 
 func marshal(nilai any) ([]byte, error) {
-	if mentah, ok := nilai.(NilaiMentah); ok {
-		return mentah, nil
+	switch v := nilai.(type) {
+	case NilaiMentah:
+		return v, nil
+	case Objek:
+		return v.Bytes(), nil
+	case []Objek:
+		var buf bytes.Buffer
+		buf.WriteByte('[')
+		for i := range v {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			buf.Write(v[i].Bytes())
+		}
+		buf.WriteByte(']')
+		return buf.Bytes(), nil
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
