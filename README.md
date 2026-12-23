@@ -42,9 +42,10 @@ language; the rule above applies to this repository only.
 | Kiosk | `GET /tap/get_status_makan.php` | ported, 8 contract scenarios byte-identical to PHP |
 | Kiosk | `GET /tap/get_status.php` | ported, 8 contract scenarios byte-identical to PHP |
 
-Production routing: `deploy/nginx-app-be-go.conf` sends the two migrated
-endpoints (check-in and check-out) to Go on `127.0.0.1:8095`, while `/geten-go/`
-stays available for A/B comparison against PHP. The PHP code is never deleted,
+Production routing: `deploy/nginx-app-be-go.conf` sends the migrated
+endpoints (attendance check-in and check-out, plus the two kiosk polling
+endpoints under `/tap/`) to Go on `127.0.0.1:8095`, while `/geten-go/` stays
+available for A/B comparison against PHP. The PHP code is never deleted,
 so reverting means removing the include file from the web conf folder and
 reloading nginx. The staging instance runs on `127.0.0.1:8096` with
 `deploy/nginx-app-be-go-staging.conf`.
