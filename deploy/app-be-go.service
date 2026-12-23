@@ -1,5 +1,5 @@
 [Unit]
-Description=API Go - potongan geten/ yang sudah ditulis ulang (mulai dari attendance)
+Description=App Backend Go - potongan geten/ yang sudah ditulis ulang (mulai dari attendance)
 After=network.target mariadb.service
 Wants=mariadb.service
 
