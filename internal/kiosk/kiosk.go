@@ -63,18 +63,11 @@ func jamTeks(nilai string) any {
 	return kosong
 }
 
-func tanggalTeks(nilai string) any {
-	var kosong any
-	teks := strings.TrimSpace(nilai)
-	if teks == "" {
-		return kosong
+func tanggalTeks(nilai sql.NullTime) any {
+	if !nilai.Valid {
+		return nil
 	}
-	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04", "2006-01-02"} {
-		if parsed, err := time.Parse(layout, teks); err == nil {
-			return parsed.Format("02 Jan 15:04")
-		}
-	}
-	return kosong
+	return nilai.Time.In(waktu.Jakarta()).Format("02 Jan 15:04")
 }
 
 func (k *Kiosk) StatusMakan(handler http.ResponseWriter, r *http.Request) {
@@ -142,7 +135,9 @@ func (k *Kiosk) StatusMakan(handler http.ResponseWriter, r *http.Request) {
 				balas.New("jenis", jenis),
 				balas.New("time", jamTeks(jam)),
 			})
-			lastID = id
+			if len(activities) == 1 {
+				lastID = id
+			}
 		}
 		rows.Close()
 	}
@@ -189,7 +184,7 @@ func (k *Kiosk) StatusIzin(handler http.ResponseWriter, r *http.Request) {
 	}
 
 	counterKeluar, counterMasuk, counterTelat := 0, 0, 0
-	var lastKeluar, lastMasuk, lastTelat sql.NullString
+	var lastKeluar, lastMasuk, lastTelat sql.NullTime
 	rows, err := k.DB.QueryContext(ctx,
 		"SELECT ai.status, COUNT(*) AS cnt, MAX(ai.tap_keluar) AS max_tap_keluar, MAX(ai.tap_masuk) AS max_tap_masuk"+
 			" FROM absensi_izin ai"+joinSiswa+
@@ -198,12 +193,12 @@ func (k *Kiosk) StatusIzin(handler http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var status string
 			var jumlah int
-			var maxKeluar, maxMasuk sql.NullString
+			var maxKeluar, maxMasuk sql.NullTime
 			if rows.Scan(&status, &jumlah, &maxKeluar, &maxMasuk) != nil {
 				continue
 			}
 			eventTime := maxKeluar
-			if maxMasuk.Valid && maxMasuk.String != "" {
+			if maxMasuk.Valid {
 				eventTime = maxMasuk
 			}
 			switch status {
@@ -234,7 +229,7 @@ func (k *Kiosk) StatusIzin(handler http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var id int
 			var status, nama, nis string
-			var eventTime sql.NullString
+			var eventTime sql.NullTime
 			if rows.Scan(&id, &status, &nama, &nis, &eventTime) != nil {
 				continue
 			}
@@ -243,9 +238,11 @@ func (k *Kiosk) StatusIzin(handler http.ResponseWriter, r *http.Request) {
 				balas.New("nama", nama),
 				balas.New("nis", nis),
 				balas.New("status", status),
-				balas.New("time", tanggalTeks(eventTime.String)),
+				balas.New("time", tanggalTeks(eventTime)),
 			})
-			lastID = id
+			if len(activities) == 1 {
+				lastID = id
+			}
 		}
 		rows.Close()
 	}
@@ -259,9 +256,9 @@ func (k *Kiosk) StatusIzin(handler http.ResponseWriter, r *http.Request) {
 				balas.New("terlambat", counterTelat),
 			}),
 			balas.New("lastAt", balas.Objek{
-				balas.New("keluar", tanggalTeks(lastKeluar.String)),
-				balas.New("masuk", tanggalTeks(lastMasuk.String)),
-				balas.New("terlambat", tanggalTeks(lastTelat.String)),
+				balas.New("keluar", tanggalTeks(lastKeluar)),
+				balas.New("masuk", tanggalTeks(lastMasuk)),
+				balas.New("terlambat", tanggalTeks(lastTelat)),
 			}),
 			balas.New("activities", activities),
 			balas.New("lastId", lastID),
