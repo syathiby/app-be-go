@@ -39,6 +39,8 @@ language; the rule above applies to this repository only.
 | Staff data | `GET /geten/attendance/datastaff.php` | ported, contract scenarios byte-identical to PHP |
 | Wali | `GET /geten/wali/notifikasi.php` | ported, 17 contract scenarios byte-identical to PHP |
 | Wali | `GET /geten/wali/kantin.php` | ported, 17 contract scenarios byte-identical to PHP |
+| Kiosk | `GET /tap/get_status_makan.php` | ported, 8 contract scenarios byte-identical to PHP |
+| Kiosk | `GET /tap/get_status.php` | ported, 8 contract scenarios byte-identical to PHP |
 
 Production routing: `deploy/nginx-app-be-go.conf` sends the two migrated
 endpoints (check-in and check-out) to Go on `127.0.0.1:8095`, while `/geten-go/`
@@ -83,6 +85,13 @@ reloading nginx. The staging instance runs on `127.0.0.1:8096` with
 10. **CORS is required** when the endpoint is used by the Flutter web build:
     `Access-Control-Allow-Origin`, `Access-Control-Allow-Headers`,
     `Access-Control-Allow-Methods`, and an answer for the `OPTIONS` preflight.
+11. **DATE and DATETIME columns are read as time values.** The DSN sets
+    `parseTime=true`, so the driver hands those columns over as `time.Time`.
+    Scanning them into a string produces an RFC3339 timestamp
+    (`2026-12-21T00:00:00+07:00`) where PHP reads `2026-12-21`, and any date
+    comparison or format then silently drifts. Read them into `sql.NullTime`
+    and format them the way PHP formats them (`2006-01-02` for a date,
+    `02 Jan 15:04` for the kiosk timestamps).
 
 ## Run locally
 
@@ -96,13 +105,16 @@ Default port `127.0.0.1:8095`. `GET /healthz` checks the database connection.
 ## Tests
 
 ```bash
-go test -p 1 ./...
+go test -p 1 -count=1 ./...
 ```
 
 `-p 1` runs the packages one at a time. Several contract tests share the same
 local database, and one of them answers with the full staff list, so two
 packages running side by side would see different rows between the PHP call and
 the Go call.
+
+`-count=1` disables the test cache. A cached result keeps the verdict of an
+earlier run, so a change that breaks a contract test can still look green.
 
 The PHP origin is read from `API_GO_PHP_URL` and defaults to
 `http://localhost/aplikasi/geten/`. The comparison is on the JSON payload: a

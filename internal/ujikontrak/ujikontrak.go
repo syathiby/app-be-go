@@ -29,8 +29,17 @@ type IsiFile struct {
 type Permintaan struct {
 	Metode string
 	Path   string
+	Prefix string
 	Fields map[string]string
 	Files  map[string]IsiFile
+}
+
+// Prefix awalan path untuk request ke server uji (bawaan "/geten/").
+func (p Permintaan) prefix() string {
+	if p.Prefix == "" {
+		return "/geten/"
+	}
+	return p.Prefix
 }
 
 func Env() map[string]string {
@@ -343,7 +352,7 @@ func KirimGo(handler http.HandlerFunc, p Permintaan) (int, []byte, error) {
 	var req *http.Request
 	var err error
 	if len(p.Files) == 0 && method == http.MethodPost {
-		req, err = http.NewRequest(method, srv.URL+"/geten/"+p.Path, strings.NewReader(urlEncode(p.Fields)))
+		req, err = http.NewRequest(method, srv.URL+p.prefix()+p.Path, strings.NewReader(urlEncode(p.Fields)))
 		if err != nil {
 			return 0, nil, err
 		}
@@ -368,7 +377,7 @@ func KirimGo(handler http.HandlerFunc, p Permintaan) (int, []byte, error) {
 			}
 		}
 		writer.Close()
-		tujuan := srv.URL + "/geten/" + p.Path
+		tujuan := srv.URL + p.prefix() + p.Path
 		if method == http.MethodGet {
 			if len(p.Fields) > 0 {
 				tujuan += "?" + urlEncode(p.Fields)

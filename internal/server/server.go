@@ -10,6 +10,7 @@ import (
 	"github.com/syathiby/app-be-go/internal/config"
 	"github.com/syathiby/app-be-go/internal/datastaff"
 	"github.com/syathiby/app-be-go/internal/fcm"
+	"github.com/syathiby/app-be-go/internal/kiosk"
 	"github.com/syathiby/app-be-go/internal/wali"
 	"github.com/syathiby/app-be-go/internal/wifi"
 )
@@ -34,6 +35,7 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	wf := &wifi.Wifi{DaftarIP: cfg.WifiAllowedIP}
 	ds := &datastaff.DataStaff{DB: db}
 	wl := &wali.Wali{DB: db}
+	ks := &kiosk.Kiosk{DB: db}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/geten/attendance/presencenormal.php", abs.PresenNormal)
@@ -46,6 +48,8 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	mux.HandleFunc("/geten/attendance/datastaff.php", ds.Attendance)
 	mux.HandleFunc("/geten/wali/notifikasi.php", wl.Notifikasi)
 	mux.HandleFunc("/geten/wali/kantin.php", wl.Kantin)
+	mux.HandleFunc("/tap/get_status_makan.php", ks.StatusMakan)
+	mux.HandleFunc("/tap/get_status.php", ks.StatusIzin)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := db.Ping(); err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
