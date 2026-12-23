@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -200,6 +201,7 @@ func (p *Pengirim) Kirim(ctx context.Context, tokenDevice, title, body, clickAct
 	for _, sa := range akun {
 		accessToken, err := p.accessToken(ctx, sa)
 		if err != nil {
+			log.Printf("fcm: token akses gagal: %v", err)
 			continue
 		}
 		pesan := map[string]any{
@@ -237,13 +239,22 @@ func (p *Pengirim) Kirim(ctx context.Context, tokenDevice, title, body, clickAct
 
 		res, err := p.klien.Do(req)
 		if err != nil {
+			log.Printf("fcm: gagal menghubungi server: %v", err)
 			continue
 		}
-		_, _ = io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		isi, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 		res.Body.Close()
 		if res.StatusCode == http.StatusOK {
 			return true
 		}
+		log.Printf("fcm: ditolak server, http %d: %s", res.StatusCode, potong(isi, 200))
 	}
 	return false
+}
+
+func potong(v []byte, panjang int) string {
+	if len(v) > panjang {
+		return string(v[:panjang])
+	}
+	return string(v)
 }
