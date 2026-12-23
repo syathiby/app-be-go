@@ -23,7 +23,7 @@ func (a *Absensi) ambilPengguna(ctx context.Context, key string) (*Pengguna, err
 		return nil, nil
 	}
 	row := a.DB.QueryRowContext(ctx, `SELECT phone_number, id_session, master, id_store,
-		id_jenis_absensi, tanpa_absen, kinerja, full_name FROM users WHERE id_session = ? LIMIT 1`, key)
+		id_jenis_absensi, tanpa_absen, kinerja, full_name, token FROM users WHERE id_session = ? LIMIT 1`, key)
 
 	var p Pengguna
 	var master, nama sql.NullString
@@ -31,7 +31,8 @@ func (a *Absensi) ambilPengguna(ctx context.Context, key string) (*Pengguna, err
 	var idJenis sql.NullInt64
 	var tanpaAbsen sql.NullInt64
 	var kinerja sql.NullInt64
-	err := row.Scan(&p.PhoneNumber, &p.IDSession, &master, &idStore, &idJenis, &tanpaAbsen, &kinerja, &nama)
+	var token sql.NullString
+	err := row.Scan(&p.PhoneNumber, &p.IDSession, &master, &idStore, &idJenis, &tanpaAbsen, &kinerja, &nama, &token)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -45,6 +46,7 @@ func (a *Absensi) ambilPengguna(ctx context.Context, key string) (*Pengguna, err
 	p.IDJenisAbsensi = int(idJenis.Int64)
 	p.TanpaAbsen = tanpaAbsen.Int64 != 0
 	p.Kinerja = int(kinerja.Int64)
+	p.Token = strings.TrimSpace(token.String)
 	return &p, nil
 }
 
@@ -132,7 +134,7 @@ func (a *Absensi) jamKerja(ctx context.Context, staff, today string) (*Jadwal, e
 	return &j, nil
 }
 
-func (a *Absensi) sesiAktif(ctx context.Context, staff string, now time.Time) (bool, error) {
+func (a *Absensi) sesiAktif(ctx context.Context, staff string, now time.Time) (string, bool, error) {
 	batas := now.AddDate(0, 0, -2).Format("2006-01-02")
 	row := a.DB.QueryRowContext(ctx, `SELECT date, hour, sesi FROM attendance
 		WHERE staff = ? AND name_attendance = 'login' AND date >= ?
@@ -142,22 +144,22 @@ func (a *Absensi) sesiAktif(ctx context.Context, staff string, now time.Time) (b
 	var sesiNull sql.NullString
 	err := row.Scan(&tanggal, &jam, &sesiNull)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return "", false, nil
 	}
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	sesi = strings.TrimSpace(sesiNull.String)
 
 	if loginBasi(tanggal, jam, now) {
-		return false, nil
+		return "", false, nil
 	}
 
 	ada, err := a.sudahLogout(ctx, staff, tanggal, sesi)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	return !ada, nil
+	return sesi, !ada, nil
 }
 
 func loginBasi(tanggal, jam string, now time.Time) bool {

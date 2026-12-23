@@ -14,6 +14,7 @@ type Config struct {
 	DBPass            string
 	DBName            string
 	WifiAllowedIP     string
+	FCMServiceAccount string
 	WifiEnforce       bool
 	ProductionOrigins []string
 	AppDebug          bool
@@ -101,6 +102,7 @@ func Load(envFile string) (*Config, error) {
 		DBPass:            ambil("DB_PASS", ""),
 		DBName:            ambil("DB_NAME", "aplikasi"),
 		WifiAllowedIP:     ambil("WIFI_ALLOWED_IP", ""),
+		FCMServiceAccount: ambil("FCM_SERVICE_ACCOUNTS", ""),
 		WifiEnforce:       ambil("WIFI_ENFORCE", "") == "1",
 		ProductionOrigins: strings.Split(ambil("APP_PRODUCTION_ORIGINS", ""), ","),
 		AppDebug:          ambil("APP_DEBUG", "") == "true",

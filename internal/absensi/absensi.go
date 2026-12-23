@@ -13,6 +13,7 @@ import (
 
 	"github.com/syathiby/app-be-go/internal/aktivitas"
 	"github.com/syathiby/app-be-go/internal/balasan"
+	"github.com/syathiby/app-be-go/internal/fcm"
 	"github.com/syathiby/app-be-go/internal/waktu"
 )
 
@@ -23,6 +24,7 @@ type Absensi struct {
 	AppDebug     bool
 	AppDebugTime bool
 	AppDebugNow  string
+	Pengirim     *fcm.Pengirim
 }
 
 type Pengguna struct {
@@ -34,6 +36,7 @@ type Pengguna struct {
 	TanpaAbsen     bool
 	Kinerja        int
 	Nama           string
+	Token          string
 }
 
 type Gedung struct {
@@ -221,7 +224,7 @@ func (a *Absensi) PresenNormal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	sesiTerbuka, err := a.sesiAktif(ctx, user.PhoneNumber, now)
+	_, sesiTerbuka, err := a.sesiAktif(ctx, user.PhoneNumber, now)
 	if err != nil {
 		a.balas(w, r, catatan, "false", "99", "Query error: "+err.Error())
 		return

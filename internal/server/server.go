@@ -8,12 +8,16 @@ import (
 
 	"github.com/syathiby/app-be-go/internal/absensi"
 	"github.com/syathiby/app-be-go/internal/config"
+	"github.com/syathiby/app-be-go/internal/fcm"
 	"github.com/syathiby/app-be-go/internal/wifi"
 )
 
 const headerCORS = "Content-Type, Authorization, X-Requested-With, X-Auth-Token, X-App-Version, X-App-Build, X-Platform, X-Device-Model, X-Device-Brand, X-OS-Version, X-Device-Id, X-Is-Physical"
 
 func Handler(cfg *config.Config, db *sql.DB) http.Handler {
+	pengirim := fcm.New()
+	pengirim.MuatDaftarAkun(cfg.FCMServiceAccount)
+
 	abs := &absensi.Absensi{
 		DB:           db,
 		DaftarWifiIP: cfg.WifiAllowedIP,
@@ -21,11 +25,13 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 		AppDebug:     cfg.AppDebug,
 		AppDebugTime: cfg.AppDebugTime,
 		AppDebugNow:  cfg.AppDebugNow,
+		Pengirim:     pengirim,
 	}
 	wf := &wifi.Wifi{DaftarIP: cfg.WifiAllowedIP}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/geten/attendance/presencenormal.php", abs.PresenNormal)
+	mux.HandleFunc("/geten/profile/logout.php", abs.Pulang)
 	mux.HandleFunc("/geten/settings/wificonfig.php", wf.Konfigurasi)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := db.Ping(); err != nil {
