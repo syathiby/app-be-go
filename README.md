@@ -32,6 +32,13 @@ language; the rule above applies to this repository only.
 | Attendance | `POST /geten/attendance/presencenormal.php` | ported, contract tests against PHP pass, live in staging and production |
 | Attendance | `GET /geten/settings/wificonfig.php` | ported (used by the Wi-Fi flow and the fallback probe), live in staging and production |
 | Attendance | `POST /geten/profile/logout.php` (check-out) | ported, contract tests against PHP pass, live in staging and production |
+| Attendance | `POST /geten/attendance/presence.php` (check-in) | ported, 8 contract scenarios byte-identical to PHP |
+| Attendance | `GET /geten/attendance/finish.php` (staff check-out) | ported, 6 contract scenarios byte-identical to PHP |
+| Attendance | `POST /geten/attendance/reasonfinish.php` (check-out reason) | ported, 6 contract scenarios byte-identical to PHP |
+| Staff data | `GET /geten/settings/datastaff.php` | ported, contract scenarios byte-identical to PHP |
+| Staff data | `GET /geten/attendance/datastaff.php` | ported, contract scenarios byte-identical to PHP |
+| Wali | `GET /geten/wali/notifikasi.php` | ported, 17 contract scenarios byte-identical to PHP |
+| Wali | `GET /geten/wali/kantin.php` | ported, 17 contract scenarios byte-identical to PHP |
 
 Production routing: `deploy/nginx-app-be-go.conf` sends the two migrated
 endpoints (check-in and check-out) to Go on `127.0.0.1:8095`, while `/geten-go/`
@@ -89,8 +96,13 @@ Default port `127.0.0.1:8095`. `GET /healthz` checks the database connection.
 ## Tests
 
 ```bash
-go test ./...
+go test -p 1 ./...
 ```
+
+`-p 1` runs the packages one at a time. Several contract tests share the same
+local database, and one of them answers with the full staff list, so two
+packages running side by side would see different rows between the PHP call and
+the Go call.
 
 The contract tests (`internal/absensi/kontrak_test.go`,
 `kontrak_tambahan_test.go`, `kontrak_pulang_test.go`) compare the bytes of the Go
@@ -100,6 +112,21 @@ non-numeric coordinates, and empty key. Other tests cover the `activity_log`
 contents, the answer shape, `.env` parsing, and CORS. Synthetic test accounts
 are created and removed by the tests themselves. The contract tests are skipped
 when the local PHP runtime or the local database is unreachable.
+
+## Photo uploads
+
+`attendance/presence.php` accepts an optional photo. The upload path stays on
+PHP: when the request carries a file, the Go service forwards the untouched
+body to the PHP origin and returns its answer unchanged. The re-encoding and
+payload stripping of the image therefore stay in one place.
+
+The fallback target comes from the environment:
+
+- `API_GO_PHP_BASE_URL` - base URL of the PHP origin, for example `http://127.0.0.1:8080`
+- `API_GO_PHP_HOST` - host header sent with that request, for example `aplikasi.syathiby.id`
+
+Without those variables the service still answers, but a request with a photo
+is stored without the photo.
 
 ## Deploy
 

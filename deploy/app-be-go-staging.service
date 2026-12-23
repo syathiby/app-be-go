@@ -11,6 +11,7 @@ WorkingDirectory=/opt/app-be-go-staging
 Environment=API_GO_ENV_FILE=/home/hestiaadmin/web/aplikasidev.syathiby.id/public_html/.env
 Environment=APP_ENV=staging
 Environment=API_GO_LISTEN=127.0.0.1:8096
+EnvironmentFile=-/etc/app-be-go/php-base-staging.env
 Environment=GOMAXPROCS=2
 ExecStart=/opt/app-be-go-staging/app-be-go
 Restart=always

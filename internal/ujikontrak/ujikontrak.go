@@ -320,7 +320,7 @@ func normalizeJSON(data []byte) []byte {
 		return data
 	}
 	if json.Valid([]byte(teks)) {
-		return data
+		return []byte(teks)
 	}
 	awal := strings.Index(teks, "{")
 	akhir := strings.LastIndex(teks, "}")

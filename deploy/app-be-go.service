@@ -10,6 +10,7 @@ Group=hestiaadmin
 WorkingDirectory=/opt/app-be-go
 Environment=API_GO_ENV_FILE=/home/hestiaadmin/web/aplikasi.syathiby.id/public_html/.env
 Environment=APP_ENV=production
+EnvironmentFile=-/etc/app-be-go/php-base.env
 Environment=GOMAXPROCS=2
 ExecStart=/opt/app-be-go/app-be-go
 Restart=always

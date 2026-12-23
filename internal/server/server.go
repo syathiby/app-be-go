@@ -8,7 +8,9 @@ import (
 
 	"github.com/syathiby/app-be-go/internal/absensi"
 	"github.com/syathiby/app-be-go/internal/config"
+	"github.com/syathiby/app-be-go/internal/datastaff"
 	"github.com/syathiby/app-be-go/internal/fcm"
+	"github.com/syathiby/app-be-go/internal/wali"
 	"github.com/syathiby/app-be-go/internal/wifi"
 )
 
@@ -26,13 +28,24 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 		AppDebugTime: cfg.AppDebugTime,
 		AppDebugNow:  cfg.AppDebugNow,
 		Pengirim:     pengirim,
+		PHPBaseURL:   cfg.PHPBaseURL,
+		PHPHost:      cfg.PHPHost,
 	}
 	wf := &wifi.Wifi{DaftarIP: cfg.WifiAllowedIP}
+	ds := &datastaff.DataStaff{DB: db}
+	wl := &wali.Wali{DB: db}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/geten/attendance/presencenormal.php", abs.PresenNormal)
 	mux.HandleFunc("/geten/profile/logout.php", abs.Pulang)
+	mux.HandleFunc("/geten/attendance/presence.php", abs.Presence)
+	mux.HandleFunc("/geten/attendance/finish.php", abs.Finish)
+	mux.HandleFunc("/geten/attendance/reasonfinish.php", abs.ReasonFinish)
 	mux.HandleFunc("/geten/settings/wificonfig.php", wf.Konfigurasi)
+	mux.HandleFunc("/geten/settings/datastaff.php", ds.Setting)
+	mux.HandleFunc("/geten/attendance/datastaff.php", ds.Attendance)
+	mux.HandleFunc("/geten/wali/notifikasi.php", wl.Notifikasi)
+	mux.HandleFunc("/geten/wali/kantin.php", wl.Kantin)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := db.Ping(); err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)

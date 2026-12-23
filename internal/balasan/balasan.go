@@ -13,6 +13,12 @@ type Pasangan struct {
 	Nilai any
 }
 
+type NilaiMentah []byte
+
+func MarshalNilai(nilai any) ([]byte, error) {
+	return marshal(nilai)
+}
+
 func Field(kunci string, nilai any) Pasangan {
 	return Pasangan{Kunci: kunci, Nilai: nilai}
 }
@@ -69,6 +75,9 @@ func susun(isi []Pasangan) []byte {
 }
 
 func marshal(nilai any) ([]byte, error) {
+	if mentah, ok := nilai.(NilaiMentah); ok {
+		return mentah, nil
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
