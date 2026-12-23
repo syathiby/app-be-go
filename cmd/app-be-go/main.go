@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -45,6 +46,8 @@ func main() {
 
 	go func() {
 		log.Printf("app-be-go listen di %s (env=%s db=%s)", cfg.Listen, cfg.AppEnv, cfg.DBName)
+		log.Printf("app-be-go konfigurasi: berkas=%s wifi=%q ip_wifi_=%d akun_fcm=%d",
+			envFile, cfg.WifiAllowedIP, len(cfg.ProductionOrigins), strings.Count(cfg.FCMServiceAccount, ",")+1)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("server: %v", err)
 		}
