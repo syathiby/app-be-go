@@ -4,3 +4,7 @@
 .env
 .env.*
 /tmp/
+
+# Root-level notes stay local; only README.md is published
+/*.md
+!/README.md

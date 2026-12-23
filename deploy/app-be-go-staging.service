@@ -1,5 +1,5 @@
 [Unit]
-Description=App Backend Go staging - potongan geten/ (slice absensi) untuk A/B dengan PHP
+Description=App Backend Go staging - rewritten geten/ slices (attendance) for A/B against PHP
 After=network.target mariadb.service
 Wants=mariadb.service
 

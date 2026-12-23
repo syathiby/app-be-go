@@ -1,92 +1,123 @@
 # app-be-go
 
-Potongan API mobile (`geten/`) yang ditulis ulang di Go, sementara backend PHP
-(`apps/aplikasi`) masih melayani bagian lain. Strategi strangler: satu endpoint
-dipindah ke Go, sisanya tetap PHP, kontrak JSON tidak berubah sama sekali.
+Mobile API slices (`geten/`) rewritten in Go, while the PHP backend
+(`apps/aplikasi`) keeps serving everything else. Strangler strategy: one
+endpoint moves to Go, the rest stay on PHP, and the JSON contract never changes.
+
+## Repository conventions
+
+This repository is **public**, so everything that ships with it is written in
+English:
+
+1. **Documentation, README, and inline comments** in English.
+2. **Commit messages** in English, short and single-purpose.
+3. **File names, package names, and identifiers** in English.
+4. **Database design notes** (table purpose, column meaning, query notes) in
+   English, even when the columns themselves keep their existing names.
+   Exception: **API response strings stay exactly as PHP writes them** (day
+   names, error messages, `result`/`reason` values). Those are contract, not
+   documentation, and changing them breaks the byte-identical comparison.
+5. **Credentials never enter the repository.** Database settings, tokens, and
+   service account files are read from the environment at runtime.
+6. **The published surface stays small.** Only the code needed to run the
+   service is tracked; local notes and scratch files are ignored.
+
+The wider Indonesian ecosystem (PHP backend, workspace docs) keeps its own
+language; the rule above applies to this repository only.
 
 ## Status
 
-| Potongan | Endpoint | Status |
+| Slice | Endpoint | Status |
 |---|---|---|
-| Absensi | `POST /geten/attendance/presencenormal.php` | porting selesai, uji kontrak vs PHP lulus, sudah terpasang di staging |
-| Absensi | `GET /geten/settings/wificonfig.php` | porting selesai (dipakai alur Wi-Fi dan probe fallback), sudah terpasang di staging dan produksi |
-| Absensi | `POST /geten/profile/logout.php` (absen pulang) | porting selesai, uji kontrak vs PHP lulus, sudah terpasang di staging dan produksi |
+| Attendance | `POST /geten/attendance/presencenormal.php` | ported, contract tests against PHP pass, live in staging and production |
+| Attendance | `GET /geten/settings/wificonfig.php` | ported (used by the Wi-Fi flow and the fallback probe), live in staging and production |
+| Attendance | `POST /geten/profile/logout.php` (check-out) | ported, contract tests against PHP pass, live in staging and production |
 
-Routing di produksi: `deploy/nginx-app-be-go.conf` mengalihkan dua endpoint
-(absen masuk dan absen pulang) ke Go lewat `127.0.0.1:8095`, sementara
-`/geten-go/` dipakai untuk perbandingan dengan PHP. Kode PHP tidak dihapus,
-jadi membalikkan cukup menghapus berkas include di folder conf web lalu
-reload nginx. Instansi staging berjalan di `127.0.0.1:8096` dengan berkas
+Production routing: `deploy/nginx-app-be-go.conf` sends the two migrated
+endpoints (check-in and check-out) to Go on `127.0.0.1:8095`, while `/geten-go/`
+stays available for A/B comparison against PHP. The PHP code is never deleted,
+so reverting means removing the include file from the web conf folder and
+reloading nginx. The staging instance runs on `127.0.0.1:8096` with
 `deploy/nginx-app-be-go-staging.conf`.
 
-## Aturan yang harus dijaga saat memporting endpoint baru
+## Rules to preserve when porting a new endpoint
 
-1. **Kontrak JSON sama persis, byte per byte.** Balasan PHP memakai
-   `json_encode(array_merge($data, $extra))`: field extra menimpa field dasar di
-   tempatnya, jadi `status` pada jawaban sukses berisi `ontime`/`late`, bukan
-   `true`. Balasan Go disusun berurutan (lihat `internal/balasan`), dengan
-   escape `\/` dan `\uXXXX` seperti `json_encode` PHP. Uji kontrak membandingkan
-   byte, bukan hanya isi field.
-2. **Session SQL sama.** `geten/connection.php` menjalankan
-   `SET SESSION sql_mode = ''`. Go harus melakukan hal yang sama lewat parameter
-   DSN `sql_mode=''`, kalau tidak INSERT yang kolomnya tidak punya default
-   akan gagal di Go tapi berhasil di PHP.
-3. **Susunan `.env` sama.** `env_loader.php` memuat `.env` lalu menimpanya dengan
-   `.env.<APP_ENV>`. Di produksi `DB_HOST`, `DB_USER`, dan `DB_NAME` datang dari
-   `.env.production`. Go harus menirukan susunan itu, kalau tidak ia screech
-   database yang salah tanpa error yang jelas.
-4. **Zona waktu Asia/Jakarta** dan nama hari Indonesia (`Ahad`..`Sabtu`) sama,
-   termasuk kolom `created_at` di `activity_log`.
-5. **Jarak lokasi** memakai rumus PHP apa adanya, termasuk faktor 1.609344 pada
-   mil laut (bukan yard). Nilai harus cocok sampai meter.
-6. **Aturan sesi absen** (`fungsi_absensi.php`): sesi terbuka, absen basi (>18 jam),
-   dan pasangan logout lewat kolom `sesi`.
-7. **Satu request = satu tulisan.** Jangan menulis ulang request yang sama ke
-   server lain setelah gagal (berisiko dobel tulis).
-8. **Log aktivitas** (`activity_log`) wajib ditulis di SETIAP cabang jawaban,
-   termasuk yang ditolak, dengan `result` (`sukses`/`gagal`/`ditolak`) dan
-   `reason` yang sama seperti `reply()` PHP. Log hilang berarti jejak pemeriksaan
-   staff hilang.
-9. **Masukan tidak_valid ditiru apa adanya.** `mock` yang tidak dikirim berarti
-   `false`, angka dibaca seperti `floatval` PHP (teks bukan angka berarti 0), dan
-   body `application/x-www-form-urlencoded` boleh (PHP membaca `$_POST`).
-10. **CORS harus ada** kalau endpointnya dipakai Flutter web: `Access-Control-Allow-Origin`,
-    `Access-Control-Allow-Headers`, `Access-Control-Allow-Methods`, dan jawaban
-    untuk preflight `OPTIONS`.
+1. **Byte-identical JSON contract.** PHP answers with
+   `json_encode(array_merge($data, $extra))`: extra fields overwrite base
+   fields in place, so `status` in a successful answer holds `ontime`/`late`,
+   not `true`. Go answers are assembled in order (see `internal/balasan`), with
+   `\/` and `\uXXXX` escaping exactly like PHP `json_encode`. Contract tests
+   compare bytes, not just field values.
+2. **Same SQL session mode.** `geten/connection.php` runs
+   `SET SESSION sql_mode = ''`. Go must do the same through the DSN parameter
+   `sql_mode=''`; without it, INSERTs that omit columns without a default fail
+   in Go but succeed in PHP.
+3. **Same `.env` layering.** `env_loader.php` loads `.env` and then overrides it
+   with `.env.<APP_ENV>`. In production `DB_HOST`, `DB_USER`, and `DB_NAME`
+   come from `.env.production`. Go must mirror that layering, otherwise it
+   silently talks to the wrong database.
+4. **Asia/Jakarta timezone** and the Indonesian day names (`Ahad`..`Sabtu`),
+   including the `created_at` column in `activity_log`.
+5. **Location distance** uses the PHP formula as-is, including the `1.609344`
+   factor applied to nautical miles (not yards). Values must match to the meter.
+6. **Attendance session rules** (`fungsi_absensi.php`): open session, stale
+   check-in (older than 18 hours), and check-out pairing through the `sesi`
+   column.
+7. **One request, one write.** Never replay the same request against another
+   server after a failure (that risks a double write).
+8. **Activity logging** (`activity_log`) is mandatory on EVERY answer branch,
+   including rejections, with the same `result` (`sukses`/`gagal`/`ditolak`)
+   and `reason` values as the PHP `reply()` helper. A missing log removes the
+   audit trail of staff checks.
+9. **Invalid input must behave like PHP.** A missing `mock` means `false`,
+   numbers are read like PHP `floatval` (non-numeric text becomes 0), and
+   `application/x-www-form-urlencoded` bodies are accepted (PHP reads
+   `$_POST`).
+10. **CORS is required** when the endpoint is used by the Flutter web build:
+    `Access-Control-Allow-Origin`, `Access-Control-Allow-Headers`,
+    `Access-Control-Allow-Methods`, and an answer for the `OPTIONS` preflight.
 
-## Menjalankan secara lokal
+## Run locally
 
 ```bash
 go build ./cmd/app-be-go
 API_GO_ENV_FILE=../aplikasi/.env ./app-be-go
 ```
 
-Port default `127.0.0.1:8095`. `GET /healthz` memeriksa koneksi database.
+Default port `127.0.0.1:8095`. `GET /healthz` checks the database connection.
 
-## Uji
+## Tests
 
 ```bash
 go test ./...
 ```
 
-Uji kontrak (`internal/absensi/kontrak_test.go` dan `kontrak_tambahan_test.go`)
-membandingkan byte jawaban Go dengan jawaban PHP atas request yang sama:
-kunci tidak dikenal, lokasi palsu, terlalu jauh, absen berhasil, `mock` tidak
-dikirim, body urlencoded, koordinat bukan angka, dan key kosong. Uji lain
-memeriksa isi `activity_log`, bentuk balasan, pembacaan `.env`, dan CORS. Akun
-uji sintetis dibuat dan dihapus oleh test itu sendiri. Uji kontrak dilewati
-otomatis kalau PHP lokal atau database lokal tidak terjangkau.
+The contract tests (`internal/absensi/kontrak_test.go`,
+`kontrak_tambahan_test.go`, `kontrak_pulang_test.go`) compare the bytes of the Go
+answer with the bytes of the PHP answer for the same request: unknown key, fake
+location, too far away, successful check-in, missing `mock`, urlencoded body,
+non-numeric coordinates, and empty key. Other tests cover the `activity_log`
+contents, the answer shape, `.env` parsing, and CORS. Synthetic test accounts
+are created and removed by the tests themselves. The contract tests are skipped
+when the local PHP runtime or the local database is unreachable.
 
 ## Deploy
 
-Binary dikirim ke server, lalu `scripts/deploy.sh` dijalankan sebagai root:
+The binary is copied to the server, then `scripts/deploy.sh` runs on the server
+as root:
 
 ```bash
+sha256sum app-be-go.tar.gz > app-be-go.tar.gz.sha256   # optional integrity file
+scp app-be-go.tar.gz app-be-go.tar.gz.sha256 server:/home/hasan/
 bash deploy.sh /home/hasan/app-be-go.tar.gz staging
 bash deploy.sh /home/hasan/app-be-go.tar.gz production
 ```
 
-Service: `deploy/app-be-go.service` (produksi, porta 8095) dan
-`deploy/app-be-go-staging.service` (staging, porta 8096). Keduanya systemd dengan
-`GOMAXPROCS=2` dan batas memori 256 MB. Konfigurasi DB dan `WIFI_ALLOWED_IP`
-dibaca dari `.env` docroot PHP yang sama, jadi tidak ada dua sumber kebenaran.
+When the `.sha256` file sits next to the archive, the script verifies it and
+stops on a mismatch. Without that file the deploy continues with a warning.
+
+Services: `deploy/app-be-go.service` (production, port 8095) and
+`deploy/app-be-go-staging.service` (staging, port 8096). Both are systemd units
+with `GOMAXPROCS=2` and a memory cap of 256 MB. Database settings and
+`WIFI_ALLOWED_IP` are read from the `.env` of the same PHP document root, so
+there is a single source of truth.
