@@ -268,7 +268,7 @@ func KirimPHP(p Permintaan) (int, []byte, error) {
 		}
 		defer res.Body.Close()
 		data, err := io.ReadAll(res.Body)
-		return res.StatusCode, data, err
+		return res.StatusCode, normalizeJSON(data), err
 	}
 
 	body := &bytes.Buffer{}
@@ -302,7 +302,7 @@ func KirimPHP(p Permintaan) (int, []byte, error) {
 		}
 		defer res.Body.Close()
 		data, err := io.ReadAll(res.Body)
-		return res.StatusCode, data, err
+		return res.StatusCode, normalizeJSON(data), err
 	}
 
 	res, err := http.Post(url, writer.FormDataContentType(), body)
@@ -311,7 +311,23 @@ func KirimPHP(p Permintaan) (int, []byte, error) {
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(res.Body)
-	return res.StatusCode, data, err
+	return res.StatusCode, normalizeJSON(data), err
+}
+
+func normalizeJSON(data []byte) []byte {
+	teks := strings.TrimSpace(string(data))
+	if teks == "" {
+		return data
+	}
+	if json.Valid([]byte(teks)) {
+		return data
+	}
+	awal := strings.Index(teks, "{")
+	akhir := strings.LastIndex(teks, "}")
+	if awal < 0 || akhir <= awal {
+		return data
+	}
+	return []byte(teks[awal : akhir+1])
 }
 
 func KirimGo(handler http.HandlerFunc, p Permintaan) (int, []byte, error) {
@@ -320,10 +336,13 @@ func KirimGo(handler http.HandlerFunc, p Permintaan) (int, []byte, error) {
 		method = http.MethodPost
 	}
 
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+
 	var req *http.Request
 	var err error
 	if len(p.Files) == 0 && method == http.MethodPost {
-		req, err = http.NewRequest(method, "/geten/"+p.Path, strings.NewReader(urlEncode(p.Fields)))
+		req, err = http.NewRequest(method, srv.URL+"/geten/"+p.Path, strings.NewReader(urlEncode(p.Fields)))
 		if err != nil {
 			return 0, nil, err
 		}
@@ -348,17 +367,17 @@ func KirimGo(handler http.HandlerFunc, p Permintaan) (int, []byte, error) {
 			}
 		}
 		writer.Close()
-		url := "/geten/" + p.Path
+		tujuan := srv.URL + "/geten/" + p.Path
 		if method == http.MethodGet {
 			if len(p.Fields) > 0 {
-				url += "?" + urlEncode(p.Fields)
+				tujuan += "?" + urlEncode(p.Fields)
 			}
-			req, err = http.NewRequest(method, url, nil)
+			req, err = http.NewRequest(method, tujuan, nil)
 			if err != nil {
 				return 0, nil, err
 			}
 		} else {
-			req, err = http.NewRequest(method, url, body)
+			req, err = http.NewRequest(method, tujuan, body)
 			if err != nil {
 				return 0, nil, err
 			}
@@ -366,8 +385,6 @@ func KirimGo(handler http.HandlerFunc, p Permintaan) (int, []byte, error) {
 		}
 	}
 
-	srv := httptest.NewServer(handler)
-	defer srv.Close()
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return 0, nil, err

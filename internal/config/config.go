@@ -22,6 +22,8 @@ type Config struct {
 	AppDebugNow       string
 	Listen            string
 	AppEnv            string
+	PHPBaseURL        string
+	PHPHost           string
 }
 
 func parseEnvFile(path string) (map[string]string, error) {
@@ -110,6 +112,8 @@ func Load(envFile string) (*Config, error) {
 		AppDebugNow:       ambil("APP_DEBUG_NOW", ""),
 		Listen:            ambil("API_GO_LISTEN", "127.0.0.1:8095"),
 		AppEnv:            appEnv,
+		PHPBaseURL:        ambil("API_GO_PHP_BASE_URL", ""),
+		PHPHost:           ambil("API_GO_PHP_HOST", ""),
 	}
 
 	if cfg.DBName == "" {

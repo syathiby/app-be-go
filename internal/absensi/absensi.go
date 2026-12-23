@@ -25,6 +25,9 @@ type Absensi struct {
 	AppDebugTime bool
 	AppDebugNow  string
 	Pengirim     *fcm.Pengirim
+	PHPBaseURL   string
+	PHPHost      string
+	HTTPClient   *http.Client
 }
 
 type Pengguna struct {
