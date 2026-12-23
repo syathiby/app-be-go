@@ -7,7 +7,7 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"github.com/syathiby/api-go/internal/config"
+	"github.com/syathiby/app-be-go/internal/config"
 )
 
 func Open(cfg *config.Config) (*sql.DB, error) {

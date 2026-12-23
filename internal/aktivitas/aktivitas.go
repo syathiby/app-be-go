@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/syathiby/api-go/internal/waktu"
+	"github.com/syathiby/app-be-go/internal/waktu"
 )
 
 type Catatan struct {
@@ -55,9 +55,6 @@ func alamatTanpaPorta(remote string) string {
 func IPWiFiPondok(ip string, daftar string) bool {
 	if strings.TrimSpace(ip) == "" {
 		return false
-	}
-	if strings.TrimSpace(daftar) == "" {
-		daftar = "103.178.146.98"
 	}
 	for _, izin := range strings.Split(daftar, ",") {
 		if strings.TrimSpace(izin) != "" && strings.TrimSpace(izin) == ip {

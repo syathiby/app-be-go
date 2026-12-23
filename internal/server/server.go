@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/syathiby/api-go/internal/absensi"
-	"github.com/syathiby/api-go/internal/config"
-	"github.com/syathiby/api-go/internal/wifi"
+	"github.com/syathiby/app-be-go/internal/absensi"
+	"github.com/syathiby/app-be-go/internal/config"
+	"github.com/syathiby/app-be-go/internal/wifi"
 )
 
 const headerCORS = "Content-Type, Authorization, X-Requested-With, X-Auth-Token, X-App-Version, X-App-Build, X-Platform, X-Device-Model, X-Device-Brand, X-OS-Version, X-Device-Id, X-Is-Physical"
@@ -44,7 +44,7 @@ func withCORS(next http.Handler, productionOrigins []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asal := r.Header.Get("Origin")
 		izinkan := ""
-		for _, dev := range []string{"http://localhost", "http://127.0.0.1", "http://192.168.50.100"} {
+		for _, dev := range []string{"http://localhost", "http://127.0.0.1"} {
 			if strings.HasPrefix(asal, dev) {
 				izinkan = asal
 				break

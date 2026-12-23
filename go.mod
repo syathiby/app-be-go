@@ -1,4 +1,4 @@
-module github.com/syathiby/api-go
+module github.com/syathiby/app-be-go
 
 go 1.25
 

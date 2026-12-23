@@ -1,4 +1,4 @@
-# api-go
+# app-be-go
 
 Potongan API mobile (`geten/`) yang ditulis ulang di Go, sementara backend PHP
 (`apps/aplikasi`) masih melayani bagian lain. Strategi strangler: satu endpoint
@@ -12,8 +12,8 @@ dipindah ke Go, sisanya tetap PHP, kontrak JSON tidak berubah sama sekali.
 | Absensi | `GET /geten/settings/wificonfig.php` | porting selesai (dipakai alur Wi-Fi dan probe fallback), sudah terpasang di staging |
 
 Belum ada routing nginx ke Go: PHP tetap melayani semua request. Instansi
-staging berjalan di `127.0.0.1:8096` (`api-go-staging.service`), produksi
-disiapkan di `127.0.0.1:8095` (`api-go.service`) tetapi belum dipasang.
+staging berjalan di `127.0.0.1:8096` (`app-be-go-staging.service`), produksi
+disiapkan di `127.0.0.1:8095` (`app-be-go.service`) tetapi belum dipasang.
 
 ## Aturan yang harus dijaga saat memporting endpoint baru
 
@@ -53,8 +53,8 @@ disiapkan di `127.0.0.1:8095` (`api-go.service`) tetapi belum dipasang.
 ## Menjalankan secara lokal
 
 ```bash
-go build ./cmd/api-go
-API_GO_ENV_FILE=../aplikasi/.env ./api-go
+go build ./cmd/app-be-go
+API_GO_ENV_FILE=../aplikasi/.env ./app-be-go
 ```
 
 Port default `127.0.0.1:8095`. `GET /healthz` memeriksa koneksi database.
@@ -78,11 +78,11 @@ otomatis kalau PHP lokal atau database lokal tidak terjangkau.
 Binary dikirim ke server, lalu `scripts/deploy.sh` dijalankan sebagai root:
 
 ```bash
-bash deploy.sh /home/hasan/api-go.tar.gz staging
-bash deploy.sh /home/hasan/api-go.tar.gz production
+bash deploy.sh /home/hasan/app-be-go.tar.gz staging
+bash deploy.sh /home/hasan/app-be-go.tar.gz production
 ```
 
-Service: `deploy/api-go.service` (produksi, porta 8095) dan
-`deploy/api-go-staging.service` (staging, porta 8096). Keduanya systemd dengan
+Service: `deploy/app-be-go.service` (produksi, porta 8095) dan
+`deploy/app-be-go-staging.service` (staging, porta 8096). Keduanya systemd dengan
 `GOMAXPROCS=2` dan batas memori 256 MB. Konfigurasi DB dan `WIFI_ALLOWED_IP`
 dibaca dari `.env` docroot PHP yang sama, jadi tidak ada dua sumber kebenaran.

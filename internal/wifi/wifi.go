@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/syathiby/api-go/internal/aktivitas"
-	"github.com/syathiby/api-go/internal/balasan"
+	"github.com/syathiby/app-be-go/internal/aktivitas"
+	"github.com/syathiby/app-be-go/internal/balasan"
 )
 
 type Wifi struct {
@@ -14,9 +14,6 @@ type Wifi struct {
 
 func (w *Wifi) Konfigurasi(handler http.ResponseWriter, r *http.Request) {
 	daftar := strings.TrimSpace(w.DaftarIP)
-	if daftar == "" {
-		daftar = "103.178.146.98"
-	}
 
 	ip, _ := aktivitas.ClientIP(r)
 	diizinkan := aktivitas.IPWiFiPondok(ip, daftar)
@@ -33,7 +30,7 @@ func (w *Wifi) Konfigurasi(handler http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(daftarPisah) == 0 {
-		daftarPisah = []string{"103.178.146.98"}
+		daftarPisah = []string{}
 	}
 
 	balas.KirimPasangan(handler,

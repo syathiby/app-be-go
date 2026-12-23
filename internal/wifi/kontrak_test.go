@@ -4,8 +4,20 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/syathiby/app-be-go/internal/config"
 )
+
+func hostPHPLokal() string {
+	if v := strings.TrimSpace(os.Getenv("API_GO_PHP_URL")); v != "" {
+		return v
+	}
+	return "http://192.168.50.100/aplikasi/geten/"
+}
 
 func ambil(t *testing.T, req *http.Request) string {
 	t.Helper()
@@ -22,12 +34,16 @@ func ambil(t *testing.T, req *http.Request) string {
 }
 
 func TestKontrakDenganPHP(t *testing.T) {
-	wf := &Wifi{DaftarIP: "103.178.146.98"}
+	cfg, err := config.Load(filepath.Join("..", "..", "..", "aplikasi", ".env"))
+	if err != nil {
+		t.Fatalf("baca .env: %v", err)
+	}
+	wf := &Wifi{DaftarIP: cfg.WifiAllowedIP}
 	srv := httptest.NewServer(http.HandlerFunc(wf.Konfigurasi))
 	defer srv.Close()
 
-	for _, ip := range []string{"203.0.113.9", "103.178.146.98"} {
-		reqPHP, err := http.NewRequest(http.MethodGet, "http://192.168.50.100/aplikasi/geten/settings/wificonfig.php", nil)
+	for _, ip := range []string{"203.0.113.9", cfg.WifiAllowedIP} {
+		reqPHP, err := http.NewRequest(http.MethodGet, hostPHPLokal()+"settings/wificonfig.php", nil)
 		if err != nil {
 			t.Fatalf("request: %v", err)
 		}

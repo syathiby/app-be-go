@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# deploy.sh - pasang binary api-go ke server dan systemd-nya.
+# deploy.sh - pasang binary app-be-go ke server dan systemd-nya.
 #
 # Dijalankan DI SERVER (sebagai root):
 #   bash deploy.sh <arsip-binary.tar.gz> [production|staging]
@@ -17,16 +17,16 @@ set -euo pipefail
 INSTANCE=${2:-production}
 case "$INSTANCE" in
     production)
-        APP_DIR=${APP_DIR:-/opt/api-go}
-        NAMA_UNIT=api-go
-        UNIT_SRC="$(dirname "$0")/../deploy/api-go.service"
+        APP_DIR=${APP_DIR:-/opt/app-be-go}
+        NAMA_UNIT=app-be-go
+        UNIT_SRC="$(dirname "$0")/../deploy/app-be-go.service"
         PEMILIK=${PEMILIK:-hestiaadmin}
         PORT=8095
         ;;
     staging)
-        APP_DIR=${APP_DIR:-/opt/api-go-staging}
-        NAMA_UNIT=api-go-staging
-        UNIT_SRC="$(dirname "$0")/../deploy/api-go-staging.service"
+        APP_DIR=${APP_DIR:-/opt/app-be-go-staging}
+        NAMA_UNIT=app-be-go-staging
+        UNIT_SRC="$(dirname "$0")/../deploy/app-be-go-staging.service"
         PEMILIK=${PEMILIK:-hestiaadmin}
         PORT=8096
         ;;
@@ -39,28 +39,28 @@ UNIT=/etc/systemd/system/$NAMA_UNIT.service
 ARSIP=${1:?pemakaian: deploy.sh <arsip-binary.tar.gz> [production|staging]}
 
 TS=$(date +%Y%m%d-%H%M%S)
-BAK=/home/hasan/backup-api-go-$TS
+BAK=/home/hasan/backup-app-be-go-$TS
 mkdir -p "$BAK"
 
 echo "=== 1. backup binary lama (ke \$HOME) ==="
-if [ -f "$APP_DIR/api-go" ]; then
-    cp -a "$APP_DIR/api-go" "$BAK/api-go"
-    ls -l "$BAK/api-go"
+if [ -f "$APP_DIR/app-be-go" ]; then
+    cp -a "$APP_DIR/app-be-go" "$BAK/app-be-go"
+    ls -l "$BAK/app-be-go"
 fi
 
 echo
 echo "=== 2. extract binary baru ==="
-REC=/tmp/api-go-rec-$TS
+REC=/tmp/app-be-go-rec-$TS
 rm -rf "$REC"
 mkdir -p "$REC"
 tar -xzf "$ARSIP" -C "$REC"
-[ -f "$REC/api-go" ] || { echo "struktur arsip salah (harus ada api-go)"; exit 1; }
-ls -l "$REC/api-go"
+[ -f "$REC/app-be-go" ] || { echo "struktur arsip salah (harus ada app-be-go)"; exit 1; }
+ls -l "$REC/app-be-go"
 
 echo
 echo "=== 3. pasang ==="
 mkdir -p "$APP_DIR"
-install -m 0755 "$REC/api-go" "$APP_DIR/api-go"
+install -m 0755 "$REC/app-be-go" "$APP_DIR/app-be-go"
 install -m 0644 "$UNIT_SRC" "$UNIT"
 chown -R "$PEMILIK":"$PEMILIK" "$APP_DIR"
 rm -rf "$REC"
@@ -79,4 +79,4 @@ curl -s -o /dev/null -w "healthz: %{http_code}\n" "http://127.0.0.1:$PORT/health
 curl -s "http://127.0.0.1:$PORT/healthz"; echo
 systemctl --no-pager --lines=8 status "$NAMA_UNIT" | tail -6
 echo
-echo "SELESAI deploy api-go $INSTANCE (backup binary di $BAK)"
+echo "SELESAI deploy app-be-go $INSTANCE (backup binary di $BAK)"

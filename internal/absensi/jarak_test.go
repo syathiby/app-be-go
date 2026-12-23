@@ -1,7 +1,7 @@
 package absensi
 
 import (
-	"github.com/syathiby/api-go/internal/waktu"
+	"github.com/syathiby/app-be-go/internal/waktu"
 	"math"
 	"testing"
 	"time"

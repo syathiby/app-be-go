@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/syathiby/api-go/internal/waktu"
+	"github.com/syathiby/app-be-go/internal/waktu"
 )
 
 type Jadwal struct {

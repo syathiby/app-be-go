@@ -1,6 +1,6 @@
-api-go
-api-go.exe
+/app-be-go
+/app-be-go.exe
 *.tar.gz
 .env
 .env.*
-tmp/
+/tmp/

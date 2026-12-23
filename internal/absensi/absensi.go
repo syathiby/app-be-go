@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/syathiby/api-go/internal/aktivitas"
-	"github.com/syathiby/api-go/internal/balasan"
-	"github.com/syathiby/api-go/internal/waktu"
+	"github.com/syathiby/app-be-go/internal/aktivitas"
+	"github.com/syathiby/app-be-go/internal/balasan"
+	"github.com/syathiby/app-be-go/internal/waktu"
 )
 
 type Absensi struct {
@@ -354,6 +354,10 @@ func (a *Absensi) waktuEffective(r *http.Request) time.Time {
 	}
 	ip, _ := aktivitas.ClientIP(r)
 	if !ipLokalAtauPrivat(ip) {
+		return sekarang
+	}
+	if r.Header.Get("CF-Connecting-IP") == "" && r.Header.Get("X-Forwarded-For") == "" &&
+		r.Header.Get("X-Real-IP") == "" {
 		return sekarang
 	}
 	mentah := strings.TrimSpace(formValue(r.Form, "debug_now"))

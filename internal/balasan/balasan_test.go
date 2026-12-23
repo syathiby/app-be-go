@@ -33,9 +33,9 @@ func TestNilaiKosongTidakDilewati(t *testing.T) {
 	rec := httptest.NewRecorder()
 	Kirim(rec, "true", "01", "",
 		Field("wifi_allowed_ip", ""),
-		Field("allowed_list", []string{"103.178.146.98", "36.70.99.138"}))
+		Field("allowed_list", []string{"1.1.1.1", "2.2.2.2"}))
 
-	harapan := `{"status":"true","errCode":"01","msg":"","wifi_allowed_ip":"","allowed_list":["103.178.146.98","36.70.99.138"]}`
+	harapan := `{"status":"true","errCode":"01","msg":"","wifi_allowed_ip":"","allowed_list":["1.1.1.1","2.2.2.2"]}`
 	if rec.Body.String() != harapan {
 		t.Fatalf("dapat  %s\nharus %s", rec.Body.String(), harapan)
 	}

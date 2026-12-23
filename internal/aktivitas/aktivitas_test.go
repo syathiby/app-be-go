@@ -10,10 +10,10 @@ func TestClientIPTanpaPorta(t *testing.T) {
 	if err != nil {
 		t.Fatalf("request: %v", err)
 	}
-	req.RemoteAddr = "192.168.50.100:54321"
+	req.RemoteAddr = "10.0.0.7:54321"
 
 	ip, sumber := ClientIP(req)
-	if ip != "192.168.50.100" {
+	if ip != "10.0.0.7" {
 		t.Fatalf("ip: dapat %q, harus tanpa porta", ip)
 	}
 	if sumber != "remote" {

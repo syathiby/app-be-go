@@ -56,11 +56,11 @@ func TestKontrakMasukanAneh(t *testing.T) {
 	defer bersihkanAkunUji(t, db, akunPHP)
 	defer bersihkanAkunUji(t, db, akunGo)
 
-	abs := &Absensi{DB: db, DaftarWifiIP: "103.178.146.98"}
+	abs := &Absensi{DB: db, DaftarWifiIP: daftarWifiLokal(t)}
 	srv := httptest.NewServer(http.HandlerFunc(abs.PresenNormal))
 	defer srv.Close()
 
-	urlPHP := hostPHPLokal
+	urlPHP := hostPHPLokal()
 
 	t.Run("mock tidak dikirim", func(t *testing.T) {
 		php := kirimPHP(t, urlPHP, akunPHP, "-6.395146713873731", "106.96224919301048", "false", "3")
@@ -107,7 +107,7 @@ func TestLogAktivitasTerTulis(t *testing.T) {
 	buatAkunUji(t, db, akunGo)
 	defer bersihkanAkunUji(t, db, akunGo)
 
-	abs := &Absensi{DB: db, DaftarWifiIP: "103.178.146.98"}
+	abs := &Absensi{DB: db, DaftarWifiIP: daftarWifiLokal(t)}
 	srv := httptest.NewServer(http.HandlerFunc(abs.PresenNormal))
 	defer srv.Close()
 
@@ -143,7 +143,7 @@ func TestLogAktivitasUntukJawabanDitolak(t *testing.T) {
 	buatAkunUji(t, db, akunGo)
 	defer bersihkanAkunUji(t, db, akunGo)
 
-	abs := &Absensi{DB: db, DaftarWifiIP: "103.178.146.98"}
+	abs := &Absensi{DB: db, DaftarWifiIP: daftarWifiLokal(t)}
 	srv := httptest.NewServer(http.HandlerFunc(abs.PresenNormal))
 	defer srv.Close()
 

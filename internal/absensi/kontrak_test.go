@@ -18,6 +18,8 @@ import (
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
+
+	"github.com/syathiby/app-be-go/internal/config"
 )
 
 const (
@@ -49,7 +51,21 @@ func envLokal() map[string]string {
 	return isi
 }
 
-const hostPHPLokal = "http://192.168.50.100/aplikasi/geten/"
+func hostPHPLokal() string {
+	if v := strings.TrimSpace(os.Getenv("API_GO_PHP_URL")); v != "" {
+		return v
+	}
+	return "http://192.168.50.100/aplikasi/geten/"
+}
+
+func daftarWifiLokal(t *testing.T) string {
+	t.Helper()
+	cfg, err := config.Load(filepath.Join("..", "..", "..", "aplikasi", ".env"))
+	if err != nil {
+		t.Fatalf("baca .env: %v", err)
+	}
+	return cfg.WifiAllowedIP
+}
 
 func lewatiJikaLingkungLokal(t *testing.T) {
 	t.Helper()
@@ -58,7 +74,7 @@ func lewatiJikaLingkungLokal(t *testing.T) {
 	if host != "" && host != "localhost" && host != "127.0.0.1" && host != "::1" {
 		t.Skipf("database uji bukan lokal (DB_HOST=%s), dilewati", host)
 	}
-	res, err := http.Get(hostPHPLokal + "settings/wificonfig.php")
+	res, err := http.Get(hostPHPLokal() + "settings/wificonfig.php")
 	if err != nil {
 		t.Skipf("PHP lokal tidak terjangkau: %v", err)
 	}
@@ -352,11 +368,11 @@ func TestKontrakDenganPHP(t *testing.T) {
 	defer bersihkanAkunUji(t, db, akunPHP)
 	defer bersihkanAkunUji(t, db, akunGo)
 
-	abs := &Absensi{DB: db, DaftarWifiIP: "103.178.146.98"}
+	abs := &Absensi{DB: db, DaftarWifiIP: daftarWifiLokal(t)}
 	srv := httptest.NewServer(http.HandlerFunc(abs.PresenNormal))
 	defer srv.Close()
 
-	urlPHP := hostPHPLokal
+	urlPHP := hostPHPLokal()
 
 	t.Run("kunci tidak dikenal", func(t *testing.T) {
 		php := kirimPHP(t, urlPHP, "089999999999", "0", "0", "false", "3")

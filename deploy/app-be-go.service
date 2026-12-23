@@ -7,11 +7,11 @@ Wants=mariadb.service
 Type=simple
 User=hestiaadmin
 Group=hestiaadmin
-WorkingDirectory=/opt/api-go
+WorkingDirectory=/opt/app-be-go
 Environment=API_GO_ENV_FILE=/home/hestiaadmin/web/aplikasi.syathiby.id/public_html/.env
 Environment=APP_ENV=production
 Environment=GOMAXPROCS=2
-ExecStart=/opt/api-go/api-go
+ExecStart=/opt/app-be-go/app-be-go
 Restart=always
 RestartSec=3
 TimeoutStopSec=15
@@ -20,7 +20,7 @@ MemoryMax=256M
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ReadWritePaths=/opt/api-go
+ReadWritePaths=/opt/app-be-go
 
 [Install]
 WantedBy=multi-user.target
