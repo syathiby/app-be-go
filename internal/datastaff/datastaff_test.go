@@ -14,7 +14,7 @@ import (
 const (
 	teleponAnggota  = "089999990903"
 	teleponPimpinan = "089999990904"
-	alamatPublik    = "192.168.50.100"
+	alamatPublik    = "localhost"
 	prefixPublik    = "/aplikasi"
 )
 

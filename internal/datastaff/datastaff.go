@@ -169,7 +169,11 @@ func (d *DataStaff) satuBaris(ctx context.Context, kueri string, args ...any) ba
 }
 
 func (d *DataStaff) hitungBaris(ctx context.Context, kueri string, args ...any) int {
-	return len(d.semuaBaris(ctx, kueri, args...))
+	var jumlah int
+	if err := d.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM ("+kueri+") AS hitungan", args...).Scan(&jumlah); err != nil {
+		return 0
+	}
+	return jumlah
 }
 
 func (d *DataStaff) cariPengguna(ctx context.Context, key string) (*otentikasi.Pengguna, bool) {
@@ -233,12 +237,12 @@ func (d *DataStaff) Setting(w http.ResponseWriter, r *http.Request) {
 	var args []any
 	switch {
 	case jumlahIzin > 0 && semuaAkses == 1:
-		kueri = "SELECT *, MIN(group_id) as group_id FROM employees WHERE type NOT IN ('Pengabasesan') GROUP BY name ORDER BY id ASC"
+		kueri = "SELECT *, MIN(group_id) as group_id FROM employees WHERE type NOT IN ('Pengabdian') GROUP BY name ORDER BY id ASC"
 	case jumlahIzin > 0 && semuaAkses == 0:
-		kueri = "SELECT *, MIN(group_id) as group_id FROM employees WHERE group_id = ? OR parent_group_id = ? AND type NOT IN ('Pengabasesan') GROUP BY name ORDER BY id ASC"
+		kueri = "SELECT *, MIN(group_id) as group_id FROM employees WHERE group_id = ? OR parent_group_id = ? AND type NOT IN ('Pengabdian') GROUP BY name ORDER BY id ASC"
 		args = []any{grupPimpinan, grupPimpinan}
 	default:
-		kueri = "SELECT * FROM employees AND type NOT IN ('Pengabasesan') ORDER BY id ASC"
+		kueri = "SELECT * FROM employees AND type NOT IN ('Pengabdian') ORDER BY id ASC"
 	}
 
 	hasil := d.semuaBaris(ctx, kueri, args...)

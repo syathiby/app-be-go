@@ -41,6 +41,10 @@ case "$INSTANCE" in
         ;;
 esac
 UNIT=/etc/systemd/system/$NAMA_UNIT.service
+BERKAS_FALLBACK=/etc/app-be-go/php-base.env
+if [ "$INSTANCE" = "staging" ]; then
+    BERKAS_FALLBACK=/etc/app-be-go/php-base-staging.env
+fi
 
 ARSIP=${1:?usage: deploy.sh <binary-archive.tar.gz> [production|staging]}
 
@@ -79,6 +83,12 @@ install -m 0755 "$REC/app-be-go" "$APP_DIR/app-be-go"
 install -m 0644 "$UNIT_SRC" "$UNIT"
 chown -R "$PEMILIK":"$PEMILIK" "$APP_DIR"
 rm -rf "$REC"
+
+if [ ! -f "$BERKAS_FALLBACK" ]; then
+    echo "berkas fallback PHP tidak ada: $BERKAS_FALLBACK"
+    echo "unggahan foto absen tidak akan tersimpan; buat berkas itu dulu"
+    exit 1
+fi
 
 echo
 echo "=== 4. systemd ==="

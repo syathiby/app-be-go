@@ -200,9 +200,16 @@ func (w *Wali) bukaSesi(handler http.ResponseWriter, r *http.Request) (*sesi, bo
 	defer rows.Close()
 	for rows.Next() {
 		var a anak
-		if err := rows.Scan(&a.ID, &a.Nama, &a.NIS, &a.Tabungan, &a.IDKartu); err != nil {
+		var id, tabungan sql.NullInt64
+		var nama, nis, idKartu sql.NullString
+		if err := rows.Scan(&id, &nama, &nis, &tabungan, &idKartu); err != nil {
 			return hasil, true
 		}
+		a.ID = int(id.Int64)
+		a.Nama = nama.String
+		a.NIS = nis.String
+		a.Tabungan = int(tabungan.Int64)
+		a.IDKartu = idKartu.String
 		if pos, ada := hasil.indeks[a.ID]; ada {
 			hasil.Anak[pos] = &a
 			continue

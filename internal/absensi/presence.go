@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"strconv"
@@ -45,9 +46,13 @@ func (a *Absensi) Presence(w http.ResponseWriter, r *http.Request) {
 	longitude := phpFloat(lonMentah)
 	wifiMode := math.Abs(latitude) < 0.000001 && math.Abs(longitude) < 0.000001
 
-	if adaBerkas && strings.TrimSpace(a.PHPBaseURL) != "" {
-		a.teruskanKePHP(w, r, mentah)
-		return
+	if adaBerkas {
+		if strings.TrimSpace(a.PHPBaseURL) == "" {
+			log.Printf("peringatan: unggahan foto absen tidak disimpan, API_GO_PHP_BASE_URL belum diisi")
+		} else {
+			a.teruskanKePHP(w, r, mentah)
+			return
+		}
 	}
 
 	now := a.waktuEffective(r)

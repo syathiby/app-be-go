@@ -104,6 +104,12 @@ local database, and one of them answers with the full staff list, so two
 packages running side by side would see different rows between the PHP call and
 the Go call.
 
+The PHP origin is read from `API_GO_PHP_URL` and defaults to
+`http://localhost/aplikasi/geten/`. The comparison is on the JSON payload: a
+development PHP build prints notices before the payload, and the helper strips
+that prefix before comparing. A production PHP build answers with the payload
+only.
+
 The contract tests (`internal/absensi/kontrak_test.go`,
 `kontrak_tambahan_test.go`, `kontrak_pulang_test.go`) compare the bytes of the Go
 answer with the bytes of the PHP answer for the same request: unknown key, fake
@@ -131,7 +137,8 @@ is stored without the photo.
 ## Deploy
 
 The binary is copied to the server, then `scripts/deploy.sh` runs on the server
-as root:
+as root. The script refuses to install when the PHP fallback file is missing,
+because the attendance photo would be dropped silently:
 
 ```bash
 sha256sum app-be-go.tar.gz > app-be-go.tar.gz.sha256   # optional integrity file

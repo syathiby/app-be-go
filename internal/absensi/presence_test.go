@@ -48,7 +48,7 @@ func presenceKeGo(t *testing.T, abs *Absensi, telepon, lat, lon, mock, tipe stri
 
 func TestKontrakPresenceDenganPHP(t *testing.T) {
 	if alasan := ujikontrak.AlasanLewati(); alasan != "" {
-		t.Skip(alasan)
+		t.Fatalf("lingkungan uji tidak siap: %s", alasan)
 	}
 	db, err := ujikontrak.BukaDB()
 	if err != nil {

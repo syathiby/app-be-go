@@ -60,7 +60,7 @@ func HostPHP() string {
 	if v := strings.TrimSpace(os.Getenv("API_GO_PHP_URL")); v != "" {
 		return v
 	}
-	return "http://192.168.50.100/aplikasi/geten/"
+	return "http://localhost/aplikasi/geten/"
 }
 
 func AlasanLewati() string {
@@ -251,6 +251,7 @@ func BersihkanAkunUji(db *sql.DB, telepon string) {
 	_, _ = db.Exec("DELETE FROM attendance WHERE staff = ?", telepon)
 	_, _ = db.Exec("DELETE FROM laporan_kinerja WHERE staff = ?", telepon)
 	_, _ = db.Exec("DELETE FROM activity_log WHERE phone_number = ?", telepon)
+	_, _ = db.Exec("DELETE FROM notifikasi WHERE staff = ?", telepon)
 	_, _ = db.Exec("DELETE FROM employees WHERE name = ?", telepon)
 	_, _ = db.Exec("DELETE FROM users WHERE phone_number = ?", telepon)
 }

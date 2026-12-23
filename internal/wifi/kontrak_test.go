@@ -16,7 +16,7 @@ func hostPHPLokal() string {
 	if v := strings.TrimSpace(os.Getenv("API_GO_PHP_URL")); v != "" {
 		return v
 	}
-	return "http://192.168.50.100/aplikasi/geten/"
+	return "http://localhost/aplikasi/geten/"
 }
 
 func ambil(t *testing.T, req *http.Request) string {
