@@ -52,9 +52,6 @@ func (t *Toko) notifPengadaan(ctx context.Context, u tabel.Baris, izin string, k
 	if jumlah == 0 {
 		return 0
 	}
-	if tabel.HitungBaris(ctx, t.DB, kueri) == 0 {
-		return 0
-	}
 	return tabel.HitungBaris(ctx, t.DB, kueri)
 }
 
@@ -234,7 +231,7 @@ func (t *Toko) jamKerja(ctx context.Context, u tabel.Baris, tanggal string) (str
 	if len(jamKerja.Nilai) > 0 {
 		return jamKerja.Teks("start_hour"), jamKerja.Teks("finish_hour"), true
 	}
-	minggu := tabel.SatuBaris(ctx, t.DB, "SELECT * FROM days WHERE id_jenis_absensi = ? AND name_days = ? LIMIT 1", u.Teks("id_jenis_absensi"), hariIndonesia(tanggal))
+	minggu := tabel.SatuBaris(ctx, t.DB, "SELECT * FROM days WHERE id_jenis_absensi = ? AND name_days = ? LIMIT 1", u.Teks("id_jenis_absensi"), waktu.HariIndonesia(tanggal))
 	if len(minggu.Nilai) > 0 {
 		return minggu.Teks("start_working"), minggu.Teks("finish_working"), true
 	}

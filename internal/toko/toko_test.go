@@ -101,6 +101,37 @@ func TestKontrakDetailStoreDenganPHP(t *testing.T) {
 		siapkanAbsensiBasi(t, db, teleponUji, 3, "07:30")
 		bandingkanDetailStore(t, toko, kunci, "absen masuk basi tanpa pulang")
 	})
+
+	t.Run("admin utama", func(t *testing.T) {
+		if _, err := db.Exec("UPDATE employees SET semua_akses = 1 WHERE name = ?", teleponUji); err != nil {
+			t.Fatalf("set semua_akses: %v", err)
+		}
+		defer db.Exec("UPDATE employees SET semua_akses = 0 WHERE name = ?", teleponUji)
+		bandingkanDetailStore(t, toko, kunci, "admin utama")
+	})
+
+	t.Run("tanpa toko", func(t *testing.T) {
+		var tokoAsli string
+		if err := db.QueryRow("SELECT id_store FROM users WHERE phone_number = ?", teleponUji).Scan(&tokoAsli); err != nil {
+			t.Fatalf("baca id_store: %v", err)
+		}
+		if _, err := db.Exec("UPDATE users SET id_store = 999999 WHERE phone_number = ?", teleponUji); err != nil {
+			t.Fatalf("set id_store: %v", err)
+		}
+		defer db.Exec("UPDATE users SET id_store = ? WHERE phone_number = ?", tokoAsli, teleponUji)
+		bandingkanDetailStore(t, toko, kunci, "tanpa toko")
+	})
+
+	t.Run("tukar shift", func(t *testing.T) {
+		tanggal := waktu.Sekarang().Format("2006-01-02")
+		if _, err := db.Exec(`INSERT INTO ubah_jadwal (date, detail, user, staff, staff2, status, position, alasan, id_groups)
+			VALUES (?, 'uji', ?, ?, ?, 'Disetujui', 'Uji', 'uji', 0)`,
+			tanggal, teleponUji, teleponUji, teleponUji); err != nil {
+			t.Fatalf("insert tukar jadwal: %v", err)
+		}
+		defer db.Exec("DELETE FROM ubah_jadwal WHERE staff = ? AND staff2 = ? AND detail = 'uji'", teleponUji, teleponUji)
+		bandingkanDetailStore(t, toko, kunci, "tukar shift")
+	})
 }
 
 func bandingkanDetailStore(t *testing.T, toko *Toko, kunci, nama string) {
