@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/syathiby/app-be-go/internal/absensi"
+	"github.com/syathiby/app-be-go/internal/alamat"
 	"github.com/syathiby/app-be-go/internal/balasan"
 	"github.com/syathiby/app-be-go/internal/otentikasi"
+	"github.com/syathiby/app-be-go/internal/tabel"
 	"github.com/syathiby/app-be-go/internal/waktu"
 )
 
@@ -72,110 +74,6 @@ type entriAbsensi struct {
 	Overtime2      any `json:"overtime2"`
 }
 
-type baris struct {
-	nilai map[string]sql.NullString
-}
-
-func (b baris) teks(nama string) string {
-	v, ada := b.nilai[nama]
-	if !ada || !v.Valid {
-		return ""
-	}
-	return v.String
-}
-
-func (b baris) adaNilai(nama string) bool {
-	v, ada := b.nilai[nama]
-	return ada && v.Valid
-}
-
-func (b baris) nilaiJSON(nama string) any {
-	if !b.adaNilai(nama) {
-		return nil
-	}
-	return b.teks(nama)
-}
-
-func (d *DataStaff) semuaBaris(ctx context.Context, kueri string, args ...any) []baris {
-	rows, err := d.DB.QueryContext(ctx, kueri, args...)
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
-
-	tipeKolom, err := rows.ColumnTypes()
-	if err != nil {
-		return nil
-	}
-
-	kolom := make([]string, len(tipeKolom))
-	tipe := make([]string, len(tipeKolom))
-	for i, tc := range tipeKolom {
-		kolom[i] = tc.Name()
-		tipe[i] = strings.ToUpper(tc.DatabaseTypeName())
-	}
-
-	var hasil []baris
-	for rows.Next() {
-		ruang := make([]sql.NullString, len(kolom))
-		waktuKolom := make([]sql.NullTime, len(kolom))
-		tujuan := make([]any, len(kolom))
-		for i := range kolom {
-			if kolomWaktu(tipe[i]) {
-				tujuan[i] = &waktuKolom[i]
-			} else {
-				tujuan[i] = &ruang[i]
-			}
-		}
-		if err := rows.Scan(tujuan...); err != nil {
-			return hasil
-		}
-		item := baris{nilai: make(map[string]sql.NullString, len(kolom))}
-		for i, nama := range kolom {
-			if kolomWaktu(tipe[i]) {
-				if waktuKolom[i].Valid {
-					item.nilai[nama] = sql.NullString{String: teksWaktuMySQL(waktuKolom[i].Time, tipe[i]), Valid: true}
-				}
-				continue
-			}
-			item.nilai[nama] = ruang[i]
-		}
-		hasil = append(hasil, item)
-	}
-	return hasil
-}
-
-func kolomWaktu(tipe string) bool {
-	switch tipe {
-	case "DATE", "DATETIME", "TIMESTAMP":
-		return true
-	}
-	return false
-}
-
-func teksWaktuMySQL(t time.Time, tipe string) string {
-	if tipe == "DATE" {
-		return t.Format("2006-01-02")
-	}
-	return t.Format("2006-01-02 15:04:05.999999")
-}
-
-func (d *DataStaff) satuBaris(ctx context.Context, kueri string, args ...any) baris {
-	hasil := d.semuaBaris(ctx, kueri, args...)
-	if len(hasil) == 0 {
-		return baris{nilai: map[string]sql.NullString{}}
-	}
-	return hasil[0]
-}
-
-func (d *DataStaff) hitungBaris(ctx context.Context, kueri string, args ...any) int {
-	var jumlah int
-	if err := d.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM ("+kueri+") AS hitungan", args...).Scan(&jumlah); err != nil {
-		return 0
-	}
-	return jumlah
-}
-
 func (d *DataStaff) cariPengguna(ctx context.Context, key string) (*otentikasi.Pengguna, bool) {
 	if key != "" {
 		pengguna, err := otentikasi.Cari(ctx, d.DB, key)
@@ -185,18 +83,18 @@ func (d *DataStaff) cariPengguna(ctx context.Context, key string) (*otentikasi.P
 		return pengguna, true
 	}
 
-	baris := d.semuaBaris(ctx, "SELECT phone_number, id_session, master, id_store, id_jenis_absensi, full_name FROM users WHERE id_session = ''")
+	baris := tabel.SemuaBaris(ctx, d.DB, "SELECT phone_number, id_session, master, id_store, id_jenis_absensi, full_name FROM users WHERE id_session = ''")
 	if len(baris) == 0 {
 		return nil, false
 	}
 	b := baris[0]
 	return &otentikasi.Pengguna{
-		PhoneNumber:    b.teks("phone_number"),
-		IDSession:      b.teks("id_session"),
-		Master:         b.teks("master"),
-		IDStore:        bulat(b.teks("id_store")),
-		IDJenisAbsensi: bulat(b.teks("id_jenis_absensi")),
-		Nama:           b.teks("full_name"),
+		PhoneNumber:    b.Teks("phone_number"),
+		IDSession:      b.Teks("id_session"),
+		Master:         b.Teks("master"),
+		IDStore:        bulat(b.Teks("id_store")),
+		IDJenisAbsensi: bulat(b.Teks("id_jenis_absensi")),
+		Nama:           b.Teks("full_name"),
 	}, true
 }
 
@@ -210,27 +108,27 @@ func (d *DataStaff) Setting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	toko := d.satuBaris(ctx, "SELECT * FROM store WHERE id_store = ?", pengguna.IDStore)
+	toko := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM store WHERE id_store = ?", pengguna.IDStore)
 
 	grupID := ""
-	pegawaiIzin := d.semuaBaris(ctx, "SELECT * FROM employees WHERE name = ? AND perizinan = 'YA'", pengguna.PhoneNumber)
+	pegawaiIzin := tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM employees WHERE name = ? AND perizinan = 'YA'", pengguna.PhoneNumber)
 	if len(pegawaiIzin) > 0 {
-		grupID = pegawaiIzin[0].teks("group_id")
+		grupID = pegawaiIzin[0].Teks("group_id")
 	} else {
-		pimpinan := d.semuaBaris(ctx, "SELECT * FROM employees WHERE name = ? AND type = 'Pimpinan'", pengguna.PhoneNumber)
+		pimpinan := tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM employees WHERE name = ? AND type = 'Pimpinan'", pengguna.PhoneNumber)
 		if len(pimpinan) > 0 {
-			grupID = pimpinan[0].teks("group_id")
+			grupID = pimpinan[0].Teks("group_id")
 		}
 	}
-	grup := d.satuBaris(ctx, "SELECT * FROM groups WHERE id = ?", grupID)
+	grup := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM groups WHERE id = ?", grupID)
 
-	pimpinan := d.semuaBaris(ctx, "SELECT * FROM employees WHERE name = ? AND type = 'Pimpinan'", pengguna.PhoneNumber)
+	pimpinan := tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM employees WHERE name = ? AND type = 'Pimpinan'", pengguna.PhoneNumber)
 	jumlahIzin := len(pimpinan)
 	semuaAkses := 0
 	grupPimpinan := ""
 	if jumlahIzin > 0 {
-		semuaAkses = bulat(pimpinan[0].teks("semua_akses"))
-		grupPimpinan = pimpinan[0].teks("group_id")
+		semuaAkses = bulat(pimpinan[0].Teks("semua_akses"))
+		grupPimpinan = pimpinan[0].Teks("group_id")
 	}
 
 	var kueri string
@@ -245,69 +143,69 @@ func (d *DataStaff) Setting(w http.ResponseWriter, r *http.Request) {
 		kueri = "SELECT * FROM employees AND type NOT IN ('Pengabdian') ORDER BY id ASC"
 	}
 
-	hasil := d.semuaBaris(ctx, kueri, args...)
+	hasil := tabel.SemuaBaris(ctx, d.DB, kueri, args...)
 	if len(hasil) == 0 {
 		balas.Kirim(w, "true", "02", "no data")
 		return
 	}
 
-	basis := basisGeten(r)
+	basis := alamat.Geten(r)
 	data := []any{}
 
 	if jumlahIzin > 0 && semuaAkses == 1 {
 		data = append(data, entriGrup{
-			FullName:    "Pegawai di " + toko.teks("name_store"),
+			FullName:    "Pegawai di " + toko.Teks("name_store"),
 			PhoneNumber: "Undang semua pegawai",
 		})
-		for _, g := range d.semuaBaris(ctx, "SELECT * FROM groups WHERE name NOT IN ('MUDIR','Yayasan') ORDER BY id DESC") {
+		for _, g := range tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM groups WHERE name NOT IN ('MUDIR','Yayasan') ORDER BY id DESC") {
 			data = append(data, entriGrup{
-				FullName:    "Semua Pegawai " + g.teks("name"),
-				PhoneNumber: g.teks("name"),
+				FullName:    "Semua Pegawai " + g.Teks("name"),
+				PhoneNumber: g.Teks("name"),
 			})
 		}
 	} else if jumlahIzin > 0 && semuaAkses == 0 {
-		grupTeks := grup.teks("id")
-		for _, g := range d.semuaBaris(ctx, "SELECT * FROM groups WHERE id = ? OR parent_group_id = ? ORDER BY id DESC", grupTeks, grupTeks) {
+		grupTeks := grup.Teks("id")
+		for _, g := range tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM groups WHERE id = ? OR parent_group_id = ? ORDER BY id DESC", grupTeks, grupTeks) {
 			data = append(data, entriGrup{
-				FullName:    g.teks("name"),
-				PhoneNumber: "Undang Semua Pegawai " + g.teks("name"),
+				FullName:    g.Teks("name"),
+				PhoneNumber: "Undang Semua Pegawai " + g.Teks("name"),
 			})
 		}
 	}
 
 	for _, x := range hasil {
-		du := d.satuBaris(ctx, "SELECT * FROM users WHERE phone_number = ?", x.teks("name"))
-		t := d.satuBaris(ctx, "SELECT * FROM store WHERE id_store = ?", x.teks("id_store"))
+		du := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM users WHERE phone_number = ?", x.Teks("name"))
+		t := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM store WHERE id_store = ?", x.Teks("id_store"))
 
-		operator := x.teks("phone_number")
-		totalWork := d.hitungBaris(ctx, "SELECT * FROM history_job WHERE operator = ? AND status NOT IN ('cancel')", operator)
-		workProcces := d.hitungBaris(ctx, "SELECT * FROM history_job WHERE operator = ? AND status IN ('pending')", operator)
-		workFinish := d.hitungBaris(ctx, "SELECT * FROM history_job WHERE operator = ? AND status IN ('billing', 'process')", operator)
-		workPaid := d.hitungBaris(ctx, "SELECT * FROM history_job WHERE operator = ? AND status IN ('finish')", operator)
+		operator := x.Teks("phone_number")
+		totalWork := tabel.HitungBaris(ctx, d.DB, "SELECT * FROM history_job WHERE operator = ? AND status NOT IN ('cancel')", operator)
+		workProcces := tabel.HitungBaris(ctx, d.DB, "SELECT * FROM history_job WHERE operator = ? AND status IN ('pending')", operator)
+		workFinish := tabel.HitungBaris(ctx, d.DB, "SELECT * FROM history_job WHERE operator = ? AND status IN ('billing', 'process')", operator)
+		workPaid := tabel.HitungBaris(ctx, d.DB, "SELECT * FROM history_job WHERE operator = ? AND status IN ('finish')", operator)
 
 		data = append(data, entriStaff{
-			FullName:    du.nilaiJSON("full_name"),
-			City:        du.nilaiJSON("city"),
-			Address:     du.nilaiJSON("address"),
-			Email:       du.nilaiJSON("email"),
-			Level:       du.nilaiJSON("level"),
-			Master:      du.nilaiJSON("master"),
-			PhoneNumber: du.nilaiJSON("phone_number"),
-			Key:         du.nilaiJSON("id_session"),
-			Salary:      du.nilaiJSON("salary_fixed"),
-			Commission:  du.nilaiJSON("commission"),
-			Allowance:   du.nilaiJSON("allowance"),
-			Piece:       du.nilaiJSON("piece"),
-			IDStore:     du.nilaiJSON("id_store"),
-			NameStore:   t.nilaiJSON("name_store"),
+			FullName:    du.NilaiJSON("full_name"),
+			City:        du.NilaiJSON("city"),
+			Address:     du.NilaiJSON("address"),
+			Email:       du.NilaiJSON("email"),
+			Level:       du.NilaiJSON("level"),
+			Master:      du.NilaiJSON("master"),
+			PhoneNumber: du.NilaiJSON("phone_number"),
+			Key:         du.NilaiJSON("id_session"),
+			Salary:      du.NilaiJSON("salary_fixed"),
+			Commission:  du.NilaiJSON("commission"),
+			Allowance:   du.NilaiJSON("allowance"),
+			Piece:       du.NilaiJSON("piece"),
+			IDStore:     du.NilaiJSON("id_store"),
+			NameStore:   t.NilaiJSON("name_store"),
 			TotalWork:   totalWork,
 			WorkProcces: workProcces,
 			WorkFinish:  workFinish,
 			WorkPaid:    workPaid,
-			Position:    du.nilaiJSON("position"),
-			Type:        du.nilaiJSON("pay_per"),
-			Img:         basis + "/images/foto/" + x.teks("img"),
-			DateUpdate:  x.nilaiJSON("date_update"),
+			Position:    du.NilaiJSON("position"),
+			Type:        du.NilaiJSON("pay_per"),
+			Img:         basis + "/images/foto/" + x.Teks("img"),
+			DateUpdate:  x.NilaiJSON("date_update"),
 		})
 	}
 
@@ -333,74 +231,74 @@ func (d *DataStaff) Attendance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	grupID := ""
-	pegawaiIzin := d.semuaBaris(ctx, "SELECT * FROM employees WHERE name = ? AND perizinan = 'YA'", pengguna.PhoneNumber)
+	pegawaiIzin := tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM employees WHERE name = ? AND perizinan = 'YA'", pengguna.PhoneNumber)
 	if len(pegawaiIzin) > 0 {
-		grupID = pegawaiIzin[0].teks("group_id")
+		grupID = pegawaiIzin[0].Teks("group_id")
 	} else {
-		pimpinan := d.semuaBaris(ctx, "SELECT * FROM employees WHERE name = ? AND type = 'Pimpinan'", pengguna.PhoneNumber)
+		pimpinan := tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM employees WHERE name = ? AND type = 'Pimpinan'", pengguna.PhoneNumber)
 		if len(pimpinan) > 0 {
-			grupID = pimpinan[0].teks("group_id")
+			grupID = pimpinan[0].Teks("group_id")
 		}
 	}
 
-	hasil := d.semuaBaris(ctx, "SELECT * FROM attendance WHERE id_subdivisi = ? AND name_attendance = 'login' AND date >= ? ORDER BY date DESC", grupID, tanggal)
+	hasil := tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM attendance WHERE id_subdivisi = ? AND name_attendance = 'login' AND date >= ? ORDER BY date DESC", grupID, tanggal)
 	if len(hasil) == 0 {
 		balas.Kirim(w, "true", "02", "no data")
 		return
 	}
 
-	basis := basisGeten(r)
+	basis := alamat.Geten(r)
 	bulanAwal := sekarang.Format("2006-01") + "-01"
 	bulanAkhir := sekarang.Format("2006-01") + "-31"
 	data := []any{}
 
 	for _, x := range hasil {
-		staff := x.teks("staff")
-		tanggalAbsen := x.teks("date")
+		staff := x.Teks("staff")
+		tanggalAbsen := x.Teks("date")
 
-		us := d.satuBaris(ctx, "SELECT * FROM users WHERE phone_number = ?", staff)
+		us := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM users WHERE phone_number = ?", staff)
 		hari := hariAbsen(tanggalAbsen)
 
-		jadwal := d.satuBaris(ctx, "SELECT * FROM days WHERE id_jenis_absensi = ? AND name_days = ? LIMIT 1", bulat(us.teks("id_jenis_absensi")), hari)
-		if len(jadwal.nilai) == 0 {
-			jadwal = d.satuBaris(ctx, "SELECT * FROM days WHERE user = ? AND id_store = ? AND name_days = ? LIMIT 1", pengguna.Master, pengguna.IDStore, hari)
+		jadwal := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM days WHERE id_jenis_absensi = ? AND name_days = ? LIMIT 1", bulat(us.Teks("id_jenis_absensi")), hari)
+		if len(jadwal.Nilai) == 0 {
+			jadwal = tabel.SatuBaris(ctx, d.DB, "SELECT * FROM days WHERE user = ? AND id_store = ? AND name_days = ? LIMIT 1", pengguna.Master, pengguna.IDStore, hari)
 		}
 
-		toko := d.satuBaris(ctx, "SELECT * FROM store WHERE id_store = ? AND status = '0'", us.teks("id_store"))
+		toko := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM store WHERE id_store = ? AND status = '0'", us.Teks("id_store"))
 
-		at := d.satuBaris(ctx, "SELECT * FROM attendance WHERE staff = ? AND name_attendance = 'login' AND date = ?", staff, tanggalAbsen)
-		at2 := d.semuaBaris(ctx, "SELECT * FROM attendance WHERE staff = ? AND name_attendance = 'logout' AND date = ?", staff, tanggalAbsen)
+		at := tabel.SatuBaris(ctx, d.DB, "SELECT * FROM attendance WHERE staff = ? AND name_attendance = 'login' AND date = ?", staff, tanggalAbsen)
+		at2 := tabel.SemuaBaris(ctx, d.DB, "SELECT * FROM attendance WHERE staff = ? AND name_attendance = 'logout' AND date = ?", staff, tanggalAbsen)
 
 		status2 := "-"
 		locationFinish := ", "
 		last := tanggal + " " + jam
 		lastde := "Still Working"
 		if len(at2) > 0 {
-			if v := at2[0].teks("status"); v != "" {
+			if v := at2[0].Teks("status"); v != "" {
 				status2 = v
 			}
-			locationFinish = at2[0].teks("latitude") + ", " + at2[0].teks("longitude")
-			last = at2[0].teks("date") + " " + at2[0].teks("hour")
-			lastde = at2[0].teks("hour") + ":00"
+			locationFinish = at2[0].Teks("latitude") + ", " + at2[0].Teks("longitude")
+			last = at2[0].Teks("date") + " " + at2[0].Teks("hour")
+			lastde = at2[0].Teks("hour") + ":00"
 		}
 
-		first := stempel(at.teks("date") + " " + at.teks("hour"))
+		first := stempel(at.Teks("date") + " " + at.Teks("hour"))
 		now := stempel(last)
 		diff := now - first
 		hour := int64(math.Floor(float64(diff) / 3600))
 		minute := diff - hour*3600
 		during := strconv.FormatInt(hour, 10) + " hours " + strconv.FormatInt(int64(math.Floor(float64(minute)/60)), 10) + "  minutes"
 
-		firstLate := stempel(tanggalAbsen + " " + jadwal.teks("start_working"))
+		firstLate := stempel(tanggalAbsen + " " + jadwal.Teks("start_working"))
 		diffLate := first - firstLate
 		hourLate := int64(math.Floor(float64(diffLate) / 3600))
 		minuteLate := diffLate - hourLate*3600
 		lateText := strconv.FormatInt(hourLate, 10) + " jam " + strconv.FormatInt(int64(math.Floor(float64(minuteLate)/60)), 10) + "  menit"
 
-		tolerance := toleransiJadwal(jadwal.teks("start_working"), toko.teks("tolerance"))
+		tolerance := toleransiJadwal(jadwal.Teks("start_working"), toko.Teks("tolerance"))
 
-		statusSimpan := strings.TrimSpace(at.teks("status"))
-		adaJadwal := len(jadwal.nilai) > 0 && strings.TrimSpace(jadwal.teks("start_working")) != ""
+		statusSimpan := strings.TrimSpace(at.Teks("status"))
+		adaJadwal := len(jadwal.Nilai) > 0 && strings.TrimSpace(jadwal.Teks("start_working")) != ""
 
 		late := "-"
 		switch {
@@ -408,51 +306,51 @@ func (d *DataStaff) Attendance(w http.ResponseWriter, r *http.Request) {
 			late = lateText
 		case statusSimpan != "":
 			late = "-"
-		case adaJadwal && at.teks("hour") <= tolerance:
+		case adaJadwal && at.Teks("hour") <= tolerance:
 			late = "-"
 		case adaJadwal:
 			late = lateText
 		}
 
-		attandence := d.hitungBaris(ctx, "SELECT * FROM attendance WHERE staff = ? AND date >= ? AND date <= ? AND name_attendance = 'login'", staff, bulanAwal, bulanAkhir)
-		job := d.hitungBaris(ctx, "SELECT * FROM history_job WHERE operator = ? AND date >= ? AND date <= ?", staff, bulanAwal+" 00:00:00", bulanAkhir+" 00:00:00")
+		attandence := tabel.HitungBaris(ctx, d.DB, "SELECT * FROM attendance WHERE staff = ? AND date >= ? AND date <= ? AND name_attendance = 'login'", staff, bulanAwal, bulanAkhir)
+		job := tabel.HitungBaris(ctx, d.DB, "SELECT * FROM history_job WHERE operator = ? AND date >= ? AND date <= ?", staff, bulanAwal+" 00:00:00", bulanAkhir+" 00:00:00")
 
-		device := any(x.teks("device"))
-		if x.teks("device") == "" {
+		device := any(x.Teks("device"))
+		if x.Teks("device") == "" {
 			device = 0
 		}
 
-		bagian := strings.Split(toko.teks("location"), ",")
+		bagian := strings.Split(toko.Teks("location"), ",")
 		bujur := ""
 		if len(bagian) > 1 {
 			bujur = bagian[1]
 		}
-		jarak := math.Round(hitungJarak(bagian[0], bujur, x.teks("latitude"), x.teks("longitude")))
+		jarak := math.Round(hitungJarak(bagian[0], bujur, x.Teks("latitude"), x.Teks("longitude")))
 		distances := angkaPHP(jarak) + " Meters Near the office"
 		if jarak > 20 {
 			distances = angkaPHP(jarak) + " Meters from Office"
 		}
 
 		data = append(data, entriAbsensi{
-			IDAttendance:   x.nilaiJSON("id_attendance"),
-			Staff:          x.nilaiJSON("staff"),
-			Date:           x.nilaiJSON("date"),
-			Hour:           x.nilaiJSON("hour"),
-			Location:       x.teks("latitude") + ", " + x.teks("longitude"),
+			IDAttendance:   x.NilaiJSON("id_attendance"),
+			Staff:          x.NilaiJSON("staff"),
+			Date:           x.NilaiJSON("date"),
+			Hour:           x.NilaiJSON("hour"),
+			Location:       x.Teks("latitude") + ", " + x.Teks("longitude"),
 			Device:         device,
 			Status:         "hadir",
-			Img:            basis + "/images/attandence/" + x.teks("folder") + "/" + x.teks("img"),
-			NameStaff:      us.teks("full_name"),
+			Img:            basis + "/images/attandence/" + x.Teks("folder") + "/" + x.Teks("img"),
+			NameStaff:      us.Teks("full_name"),
 			Attandence:     attandence,
 			Job:            job,
-			Workhour:       jadwal.nilaiJSON("start_working"),
-			Timeattand:     at.teks("hour") + ":00",
+			Workhour:       jadwal.NilaiJSON("start_working"),
+			Timeattand:     at.Teks("hour") + ":00",
 			During:         during,
 			Late:           late,
 			Done:           lastde,
 			Locationfinish: locationFinish,
 			Distance:       distances,
-			Overtime:       x.nilaiJSON("status"),
+			Overtime:       x.NilaiJSON("status"),
 			Overtime2:      status2,
 		})
 	}
@@ -462,40 +360,6 @@ func (d *DataStaff) Attendance(w http.ResponseWriter, r *http.Request) {
 		balas.Field("errCode", "01"),
 		balas.Field("msg", "Success"),
 		balas.Field("data", data))
-}
-
-func basisGeten(r *http.Request) string {
-	skema := "http"
-	switch {
-	case strings.Contains(r.Header.Get("CF-Visitor"), `"scheme":"https"`):
-		skema = "https"
-	case strings.EqualFold(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]), "https"):
-		skema = "https"
-	case r.TLS != nil:
-		skema = "https"
-	case portDariHost(r.Host) == "443":
-		skema = "https"
-	}
-
-	prefix := ""
-	if pos := strings.Index(r.URL.Path, "/geten"); pos >= 0 {
-		prefix = r.URL.Path[:pos]
-	}
-	return skema + "://" + r.Host + prefix + "/geten"
-}
-
-func portDariHost(host string) string {
-	host = strings.TrimSpace(host)
-	if strings.HasPrefix(host, "[") {
-		if pos := strings.LastIndex(host, "]"); pos >= 0 {
-			return strings.TrimPrefix(host[pos+1:], ":")
-		}
-		return ""
-	}
-	if pos := strings.LastIndex(host, ":"); pos >= 0 {
-		return host[pos+1:]
-	}
-	return ""
 }
 
 func hariAbsen(tanggal string) string {
