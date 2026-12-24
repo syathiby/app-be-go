@@ -3,6 +3,7 @@ package tabel
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -106,6 +107,22 @@ func kolomWaktu(tipe string) bool {
 		return true
 	}
 	return false
+}
+
+// Angka reads the leading number of a value, the way PHP intval() does.
+func Angka(v string) float64 {
+	v = strings.TrimSpace(v)
+	for panjang := len(v); panjang > 0; panjang-- {
+		if n, err := strconv.ParseFloat(v[:panjang], 64); err == nil {
+			return n
+		}
+	}
+	return 0
+}
+
+// Bulat reads the leading integer of a value, the way PHP intval() does.
+func Bulat(v string) int {
+	return int(Angka(v))
 }
 
 func teksWaktuMySQL(t time.Time, tipe string) string {

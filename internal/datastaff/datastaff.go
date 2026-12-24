@@ -519,7 +519,7 @@ func angka(v string) float64 {
 }
 
 func bulat(v string) int {
-	return int(angka(v))
+	return tabel.Bulat(v)
 }
 
 func angkaPHP(v float64) string {
