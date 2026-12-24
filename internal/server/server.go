@@ -11,6 +11,7 @@ import (
 	"github.com/syathiby/app-be-go/internal/dataakun"
 	"github.com/syathiby/app-be-go/internal/datastaff"
 	"github.com/syathiby/app-be-go/internal/fcm"
+	"github.com/syathiby/app-be-go/internal/gedung"
 	"github.com/syathiby/app-be-go/internal/kiosk"
 	"github.com/syathiby/app-be-go/internal/notifikasi"
 	"github.com/syathiby/app-be-go/internal/toko"
@@ -37,6 +38,7 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	}
 	wf := &wifi.Wifi{DaftarIP: cfg.WifiAllowedIP}
 	ds := &datastaff.DataStaff{DB: db}
+	gd := &gedung.Gedung{DB: db}
 	wl := &wali.Wali{DB: db}
 	ks := &kiosk.Kiosk{DB: db}
 	nt := &notifikasi.Notifikasi{DB: db}
@@ -56,6 +58,11 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	mux.HandleFunc("/geten/attendance/reasonfinish.php", abs.ReasonFinish)
 	mux.HandleFunc("/geten/settings/wificonfig.php", wf.Konfigurasi)
 	mux.HandleFunc("/geten/settings/datastaff.php", ds.Setting)
+	mux.HandleFunc("/geten/kelas/listgedung.php", gd.Daftar)
+	mux.HandleFunc("/geten/kelas/listgedungasrama.php", gd.DaftarAsrama)
+	mux.HandleFunc("/geten/kelas/listgedungpresensi.php", gd.DaftarPresensi)
+	mux.HandleFunc("/geten/kelas/listgedungkelas.php", gd.DaftarKelas)
+	mux.HandleFunc("/geten/kelas/listgedungmakan.php", gd.DaftarMakan)
 	mux.HandleFunc("/geten/attendance/datastaff.php", ds.Attendance)
 	mux.HandleFunc("/geten/wali/notifikasi.php", wl.Notifikasi)
 	mux.HandleFunc("/geten/notifikasi/unread.php", nt.Unread)
