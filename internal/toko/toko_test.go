@@ -96,6 +96,11 @@ func TestKontrakDetailStoreDenganPHP(t *testing.T) {
 		siapkanAbsensi(t, db, teleponUji, "07:30", "15:00")
 		bandingkanDetailStore(t, toko, kunci, "absen masuk dan pulang")
 	})
+
+	t.Run("absen masuk basi tanpa pulang", func(t *testing.T) {
+		siapkanAbsensiBasi(t, db, teleponUji, 3, "07:30")
+		bandingkanDetailStore(t, toko, kunci, "absen masuk basi tanpa pulang")
+	})
 }
 
 func bandingkanDetailStore(t *testing.T, toko *Toko, kunci, nama string) {
@@ -140,5 +145,21 @@ func siapkanAbsensi(t *testing.T, db *sql.DB, telepon, jamMasuk, jamKeluar strin
 		VALUES (?, ?, ?, '', '', '', 'logout', 'ontime', ?, 0, '', ?, '', 0, ?, ?)`,
 		telepon, tanggal, jamKeluar, sesi, telepon, grup, grup); err != nil {
 		t.Fatalf("absen keluar %s: %v", telepon, err)
+	}
+}
+
+func siapkanAbsensiBasi(t *testing.T, db *sql.DB, telepon string, hariLalu int, jamMasuk string) {
+	t.Helper()
+	var grup int
+	if err := db.QueryRow("SELECT group_id FROM employees WHERE name = ?", telepon).Scan(&grup); err != nil {
+		t.Fatalf("group_id %s: %v", telepon, err)
+	}
+	tanggal := waktu.Sekarang().AddDate(0, 0, -hariLalu).Format("2006-01-02")
+	sesi := "sesi-basi-" + telepon
+	if _, err := db.Exec(`INSERT INTO attendance
+		(staff, date, hour, latitude, longitude, device, name_attendance, status, sesi, distance, type, user, pegawai, id_divisi, id_subdivisi, id_unitdivisi)
+		VALUES (?, ?, ?, '', '', '', 'login', 'ontime', ?, 0, '', ?, '', 0, ?, ?)`,
+		telepon, tanggal, jamMasuk, sesi, telepon, grup, grup); err != nil {
+		t.Fatalf("absen basi %s: %v", telepon, err)
 	}
 }

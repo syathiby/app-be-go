@@ -170,9 +170,9 @@ func (t *Toko) Detail(w http.ResponseWriter, r *http.Request) {
 		pulangTertinggalMasuk = pulangTertingguMasukValue
 		pulangTertinggalDate = tertinggal.Teks("date")
 		pulangTertinggalDay = hariIndonesia(tertinggal.Teks("date"))
-		jamKerja, _, adaJamKerja := t.jamKerja(ctx, u, tertinggal.Teks("date"))
+		_, jamSelesai, adaJamKerja := t.jamKerja(ctx, u, tertinggal.Teks("date"))
 		if adaJamKerja {
-			pulangTertinggalFinish = jamKerja
+			pulangTertinggalFinish = jamSelesai
 		} else {
 			pulangTertinggalFinish = ""
 		}
