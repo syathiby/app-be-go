@@ -66,22 +66,43 @@ func TestKontrakDataAccountDenganPHP(t *testing.T) {
 
 	for _, tc := range skenario {
 		t.Run(tc.nama, func(t *testing.T) {
-			p := ujikontrak.Permintaan{
-				Metode: http.MethodGet,
-				Path:   "profile/dataaccount.php",
-				Fields: tc.fields,
-			}
-			_, php, err := ujikontrak.KirimPHP(p)
-			if err != nil {
-				t.Fatalf("PHP gagal: %v", err)
-			}
-			_, jawGo, err := ujikontrak.KirimGo(data.Data, p)
-			if err != nil {
-				t.Fatalf("Go gagal: %v", err)
-			}
-			if err := ujikontrak.Samakan(tc.nama, string(php), string(jawGo)); err != nil {
-				t.Fatal(err)
-			}
+			bandingkanDataAkun(t, data, tc.nama, tc.fields)
 		})
+	}
+
+	t.Run("jabatan pengabdian", func(t *testing.T) {
+		if _, err := db.Exec("UPDATE employees SET type = 'Pengabdian' WHERE name = ?", teleponUji); err != nil {
+			t.Fatalf("set type: %v", err)
+		}
+		defer db.Exec("UPDATE employees SET type = 'Anggota' WHERE name = ?", teleponUji)
+		bandingkanDataAkun(t, data, "jabatan pengabdian", map[string]string{"key": kunci})
+	})
+
+	t.Run("pimpinan", func(t *testing.T) {
+		if _, err := db.Exec("UPDATE employees SET type = 'Pimpinan' WHERE name = ?", teleponUji); err != nil {
+			t.Fatalf("set type: %v", err)
+		}
+		defer db.Exec("UPDATE employees SET type = 'Anggota' WHERE name = ?", teleponUji)
+		bandingkanDataAkun(t, data, "pimpinan", map[string]string{"key": kunci})
+	})
+}
+
+func bandingkanDataAkun(t *testing.T, data *DataAkun, nama string, fields map[string]string) {
+	t.Helper()
+	p := ujikontrak.Permintaan{
+		Metode: http.MethodGet,
+		Path:   "profile/dataaccount.php",
+		Fields: fields,
+	}
+	_, php, err := ujikontrak.KirimPHP(p)
+	if err != nil {
+		t.Fatalf("PHP gagal: %v", err)
+	}
+	_, jawGo, err := ujikontrak.KirimGo(data.Data, p)
+	if err != nil {
+		t.Fatalf("Go gagal: %v", err)
+	}
+	if err := ujikontrak.Samakan(nama, string(php), string(jawGo)); err != nil {
+		t.Fatal(err)
 	}
 }

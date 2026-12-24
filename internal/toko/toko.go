@@ -15,7 +15,10 @@ import (
 )
 
 type Toko struct {
-	DB *sql.DB
+	DB           *sql.DB
+	AppDebug     bool
+	AppDebugTime bool
+	AppDebugNow  string
 }
 
 type entriKatalog struct {
@@ -31,10 +34,10 @@ func (t *Toko) Detail(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	key := r.URL.Query().Get("key")
 
-	sekarang := waktu.Sekarang()
+	sekarang := t.waktuSekarang(r)
 	tanggal := sekarang.Format("2006-01-02")
 	jam := sekarang.Format("15:04")
-	day := hariIndonesia(tanggal)
+	day := waktu.HariIndonesia(tanggal)
 	yesterday := sekarang.AddDate(0, 0, -1).Format("2006-01-02")
 	bulanAwal := sekarang.Format("2006-01") + "-01"
 	bulanAkhir := sekarang.AddDate(0, 1, -1).Format("2006-01-02")
@@ -169,10 +172,10 @@ func (t *Toko) Detail(w http.ResponseWriter, r *http.Request) {
 		pulangTertingguMasukValue := tertinggal.Teks("hour")
 		pulangTertinggalMasuk = pulangTertingguMasukValue
 		pulangTertinggalDate = tertinggal.Teks("date")
-		pulangTertinggalDay = hariIndonesia(tertinggal.Teks("date"))
-		jamKerja, _, adaJamKerja := t.jamKerja(ctx, u, tertinggal.Teks("date"))
+		pulangTertinggalDay = waktu.HariIndonesia(tertinggal.Teks("date"))
+		_, jamSelesai, adaJamKerja := t.jamKerja(ctx, u, tertinggal.Teks("date"))
 		if adaJamKerja {
-			pulangTertinggalFinish = jamKerja
+			pulangTertinggalFinish = jamSelesai
 		} else {
 			pulangTertinggalFinish = ""
 		}
@@ -266,9 +269,9 @@ func (t *Toko) Detail(w http.ResponseWriter, r *http.Request) {
 			balas.Field("meeting", meeting),
 			balas.Field("unitusaha", flagGrup["unitusaha"]),
 			balas.Field("admin_utama", menu["admin_utama"]),
-			balas.Field("menu_pengadaan", menu["pengadaan"]),
-			balas.Field("menu_perbaikan", menu["perbaikan"]),
-			balas.Field("menu_kantin", menu["kantin"]),
+			balas.Field("menu_pengadaan", nilaiMenu(menu, "pengadaan", 1)),
+			balas.Field("menu_perbaikan", nilaiMenu(menu, "perbaikan", 1)),
+			balas.Field("menu_kantin", nilaiMenu(menu, "kantin", 0)),
 			balas.Field("admin_kantin", boolAngka(t.bolehUang(ctx, telepon))),
 			balas.Field("tanpa_absen", tabel.Bulat(u.Teks("tanpa_absen"))),
 		})
@@ -280,6 +283,33 @@ func (t *Toko) Detail(w http.ResponseWriter, r *http.Request) {
 		balas.Field("msg", "Success"),
 		balas.Field("data", data),
 	)
+}
+
+// waktuSekarang returns the current time, or the moment the caller asked for
+// with debug_now. The PHP source only honours that parameter when the debug
+// flag is on and the request comes from the machine itself or a private
+// network, and the same rule applies here.
+func (t *Toko) waktuSekarang(r *http.Request) time.Time {
+	sekarang := waktu.Sekarang()
+	if !(t.AppDebug || t.AppDebugTime) {
+		return sekarang
+	}
+	if !waktu.AlamatLokalAtauPrivat(waktu.PeerIP(r)) {
+		return sekarang
+	}
+	mentah := strings.TrimSpace(r.FormValue("debug_now"))
+	if mentah == "" {
+		mentah = strings.TrimSpace(t.AppDebugNow)
+	}
+	if mentah == "" {
+		return sekarang
+	}
+	for _, format := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04"} {
+		if parsed, err := time.ParseInLocation(format, mentah, waktu.Jakarta()); err == nil {
+			return parsed
+		}
+	}
+	return sekarang
 }
 
 // jadwal returns the start and finish hours of the day for the staff member.
@@ -376,18 +406,16 @@ func notifikasiBawaan(baris tabel.Baris, nama string, bawaan int) int {
 	return tabel.Bulat(baris.Teks(nama))
 }
 
+func nilaiMenu(menu map[string]int, kode string, bawaan int) int {
+	if nilai, ada := menu[kode]; ada {
+		return nilai
+	}
+	return bawaan
+}
+
 func boolAngka(v bool) int {
 	if v {
 		return 1
 	}
 	return 0
-}
-
-func hariIndonesia(tanggal string) string {
-	parsed, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(tanggal), waktu.Jakarta())
-	if err != nil {
-		parsed = waktu.Sekarang()
-	}
-	hari := []string{"Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}
-	return hari[int(parsed.Weekday())]
 }

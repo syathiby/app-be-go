@@ -41,7 +41,12 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	ks := &kiosk.Kiosk{DB: db}
 	nt := &notifikasi.Notifikasi{DB: db}
 	da := &dataakun.DataAkun{DB: db}
-	tk := &toko.Toko{DB: db}
+	tk := &toko.Toko{
+		DB:           db,
+		AppDebug:     cfg.AppDebug,
+		AppDebugTime: cfg.AppDebugTime,
+		AppDebugNow:  cfg.AppDebugNow,
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/geten/attendance/presencenormal.php", abs.PresenNormal)
