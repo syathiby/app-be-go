@@ -172,15 +172,7 @@ func tanggalAbsensi(nilai sql.NullTime) string {
 }
 
 func loginBasi(tanggal, jam string, now time.Time) bool {
-	if strings.TrimSpace(tanggal) == "" {
-		return false
-	}
-	masuk, err := time.ParseInLocation("2006-01-02 15:04", strings.TrimSpace(tanggal+" "+jam), waktu.Jakarta())
-	if err != nil {
-		return false
-	}
-	sekarang := time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), now.Minute(), 0, 0, waktu.Jakarta())
-	return sekarang.Sub(masuk) > 18*time.Hour
+	return waktu.LoginBasi(tanggal, jam, now, 18)
 }
 
 func (a *Absensi) sudahLogout(ctx context.Context, staff, tanggal, sesi string) (bool, error) {

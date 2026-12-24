@@ -8,10 +8,12 @@ import (
 
 	"github.com/syathiby/app-be-go/internal/absensi"
 	"github.com/syathiby/app-be-go/internal/config"
+	"github.com/syathiby/app-be-go/internal/dataakun"
 	"github.com/syathiby/app-be-go/internal/datastaff"
 	"github.com/syathiby/app-be-go/internal/fcm"
 	"github.com/syathiby/app-be-go/internal/kiosk"
 	"github.com/syathiby/app-be-go/internal/notifikasi"
+	"github.com/syathiby/app-be-go/internal/toko"
 	"github.com/syathiby/app-be-go/internal/wali"
 	"github.com/syathiby/app-be-go/internal/wifi"
 )
@@ -38,6 +40,13 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	wl := &wali.Wali{DB: db}
 	ks := &kiosk.Kiosk{DB: db}
 	nt := &notifikasi.Notifikasi{DB: db}
+	da := &dataakun.DataAkun{DB: db}
+	tk := &toko.Toko{
+		DB:           db,
+		AppDebug:     cfg.AppDebug,
+		AppDebugTime: cfg.AppDebugTime,
+		AppDebugNow:  cfg.AppDebugNow,
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/geten/attendance/presencenormal.php", abs.PresenNormal)
@@ -50,6 +59,8 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	mux.HandleFunc("/geten/attendance/datastaff.php", ds.Attendance)
 	mux.HandleFunc("/geten/wali/notifikasi.php", wl.Notifikasi)
 	mux.HandleFunc("/geten/notifikasi/unread.php", nt.Unread)
+	mux.HandleFunc("/geten/profile/dataaccount.php", da.Data)
+	mux.HandleFunc("/geten/settings/detailstore.php", tk.Detail)
 	mux.HandleFunc("/geten/wali/kantin.php", wl.Kantin)
 	mux.HandleFunc("/tap/get_status_makan.php", ks.StatusMakan)
 	mux.HandleFunc("/tap/get_status.php", ks.StatusIzin)

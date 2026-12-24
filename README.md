@@ -39,16 +39,22 @@ language; the rule above applies to this repository only.
 | Staff data | `GET /geten/attendance/datastaff.php` | ported, contract scenarios byte-identical to PHP |
 | Wali | `GET /geten/wali/notifikasi.php` | ported, 17 contract scenarios byte-identical to PHP |
 | Wali | `GET /geten/wali/kantin.php` | ported, 17 contract scenarios byte-identical to PHP |
+| Notification | `GET /geten/notifikasi/unread.php` (staff badge) | ported, contract scenarios byte-identical to PHP |
+| Staff data | `GET /geten/profile/dataaccount.php` | ported, 6 contract scenarios byte-identical to PHP |
+| Staff data | `GET /geten/settings/detailstore.php` | ported, 9 contract scenarios byte-identical to PHP |
 | Kiosk | `GET /tap/get_status_makan.php` | ported, 8 contract scenarios byte-identical to PHP |
 | Kiosk | `GET /tap/get_status.php` | ported, 8 contract scenarios byte-identical to PHP |
 
 Production routing: `deploy/nginx-app-be-go.conf` sends the migrated
-endpoints (attendance check-in and check-out, plus the two kiosk polling
+endpoints (attendance check-in and check-out, the staff dashboard and
+account endpoints, the notification badge, plus the two kiosk polling
 endpoints under `/tap/`) to Go on `127.0.0.1:8095`, while `/geten-go/` stays
 available for A/B comparison against PHP. The PHP code is never deleted,
 so reverting means removing the include file from the web conf folder and
 reloading nginx. The staging instance runs on `127.0.0.1:8096` with
-`deploy/nginx-app-be-go-staging.conf`.
+`deploy/nginx-app-be-go-staging.conf`. Install the binary first
+(`scripts/deploy.sh`), then the nginx include: the other way round the
+endpoints answer 502.
 
 ## Rules to preserve when porting a new endpoint
 
@@ -168,3 +174,16 @@ Services: `deploy/app-be-go.service` (production, port 8095) and
 with `GOMAXPROCS=2` and a memory cap of 256 MB. Database settings and
 `WIFI_ALLOWED_IP` are read from the `.env` of the same PHP document root, so
 there is a single source of truth.
+12. **URLs built from the request must use the same base as PHP.** The PHP
+    helpers `syathiby_url_dasar()` and `syathiby_url_geten()` build the
+    address of the images and files from the scheme the visitor really used
+    (Cloudflare header first, then the proxy headers) and the host of the
+    request. `internal/alamat` does the same; the nginx include therefore
+    passes `X-Forwarded-Proto $scheme`, because PHP also falls back to
+    `SERVER_PORT=443` when no proxy header is present.
+13. **`debug_now` is part of the contract.** Some endpoints let the caller
+    ask for a different moment in time, used by the Flutter app to simulate
+    a shift in local development. PHP only honours it when the debug flag is
+    on and the request comes from the machine itself or a private network;
+    the same rule applies in Go, otherwise the local simulation silently
+    stops working after the endpoint moves.
