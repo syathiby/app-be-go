@@ -94,11 +94,19 @@ func SatuBaris(ctx context.Context, db *sql.DB, kueri string, args ...any) Baris
 }
 
 func HitungBaris(ctx context.Context, db *sql.DB, kueri string, args ...any) int {
+	jumlah, _ := HitungBarisOK(ctx, db, kueri, args...)
+	return jumlah
+}
+
+// HitungBarisOK counts the rows and reports whether the query could run at
+// all. PHP 7.4 answers null when mysqli_num_rows() gets a failed query, so
+// the second value matters for the endpoints that count that way.
+func HitungBarisOK(ctx context.Context, db *sql.DB, kueri string, args ...any) (int, bool) {
 	var jumlah int
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM ("+kueri+") AS hitungan", args...).Scan(&jumlah); err != nil {
-		return 0
+		return 0, false
 	}
-	return jumlah
+	return jumlah, true
 }
 
 func kolomWaktu(tipe string) bool {

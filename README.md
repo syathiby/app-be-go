@@ -42,6 +42,11 @@ language; the rule above applies to this repository only.
 | Notification | `GET /geten/notifikasi/unread.php` (staff badge) | ported, contract scenarios byte-identical to PHP |
 | Staff data | `GET /geten/profile/dataaccount.php` | ported, 6 contract scenarios byte-identical to PHP |
 | Staff data | `GET /geten/settings/detailstore.php` | ported, 9 contract scenarios byte-identical to PHP |
+| Dormitory | `GET /geten/kelas/listgedung.php` | ported, contract scenarios byte-identical to PHP |
+| Dormitory | `GET /geten/kelas/listgedungasrama.php` | ported, contract scenarios byte-identical to PHP |
+| Dormitory | `GET /geten/kelas/listgedungpresensi.php` | ported, contract scenarios byte-identical to PHP |
+| Dormitory | `GET /geten/kelas/listgedungkelas.php` | ported, contract scenarios byte-identical to PHP |
+| Dormitory | `GET /geten/kelas/listgedungmakan.php` | ported, contract scenarios byte-identical to PHP |
 | Kiosk | `GET /tap/get_status_makan.php` | ported, 8 contract scenarios byte-identical to PHP |
 | Kiosk | `GET /tap/get_status.php` | ported, 8 contract scenarios byte-identical to PHP |
 
