@@ -17,6 +17,7 @@ import (
 	"github.com/syathiby/app-be-go/internal/toko"
 	"github.com/syathiby/app-be-go/internal/wali"
 	"github.com/syathiby/app-be-go/internal/wifi"
+	"github.com/syathiby/app-be-go/internal/wordpress"
 )
 
 const headerCORS = "Content-Type, Authorization, X-Requested-With, X-Auth-Token, X-App-Version, X-App-Build, X-Platform, X-Device-Model, X-Device-Brand, X-OS-Version, X-Device-Id, X-Is-Physical"
@@ -49,6 +50,14 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 		AppDebugTime: cfg.AppDebugTime,
 		AppDebugNow:  cfg.AppDebugNow,
 	}
+	wp := &wordpress.Proxy{
+		BaseAPI:    cfg.WPBaseAPI,
+		BaseUpload: cfg.WPBaseUpload,
+		PublicHost: cfg.WPProxyHost,
+		PublicPath: cfg.WPProxyPath,
+		CacheREST:  wordpress.NewCache(20, time.Duration(cfg.WPCacheTTL)*time.Second),
+		CacheImage: wordpress.NewCache(cfg.WPImageCacheItems, time.Duration(cfg.WPImageTTL)*time.Second),
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/geten/attendance/presencenormal.php", abs.PresenNormal)
@@ -71,6 +80,9 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 	mux.HandleFunc("/geten/wali/kantin.php", wl.Kantin)
 	mux.HandleFunc("/tap/get_status_makan.php", ks.StatusMakan)
 	mux.HandleFunc("/tap/get_status.php", ks.StatusIzin)
+	mux.HandleFunc("/geten/wordpress_proxy.php", wp.REST)
+	mux.HandleFunc("/geten/wordpress_proxy.php/", wp.REST)
+	mux.HandleFunc("/wordpress_images.php", wp.Image)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := db.Ping(); err != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -86,6 +98,10 @@ func Handler(cfg *config.Config, db *sql.DB) http.Handler {
 
 func withCORS(next http.Handler, productionOrigins []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if wordpress.IsProxyPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		asal := r.Header.Get("Origin")
 		izinkan := ""
 		for _, dev := range []string{"http://localhost", "http://127.0.0.1"} {
