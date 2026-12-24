@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -24,6 +25,13 @@ type Config struct {
 	AppEnv            string
 	PHPBaseURL        string
 	PHPHost           string
+	WPBaseAPI         string
+	WPBaseUpload      string
+	WPProxyHost       string
+	WPProxyPath       string
+	WPCacheTTL        int
+	WPImageTTL        int
+	WPImageCacheItems int
 }
 
 func parseEnvFile(path string) (map[string]string, error) {
@@ -98,6 +106,18 @@ func Load(envFile string) (*Config, error) {
 		return bawaan
 	}
 
+	ambilAngka := func(kunci string, bawaan int) int {
+		teks := strings.TrimSpace(ambil(kunci, ""))
+		if teks == "" {
+			return bawaan
+		}
+		nilai, err := strconv.Atoi(teks)
+		if err != nil {
+			return bawaan
+		}
+		return nilai
+	}
+
 	cfg := &Config{
 		DBHost:            ambil("DB_HOST", "localhost"),
 		DBUser:            ambil("DB_USER", "root"),
@@ -114,6 +134,13 @@ func Load(envFile string) (*Config, error) {
 		AppEnv:            appEnv,
 		PHPBaseURL:        ambil("API_GO_PHP_BASE_URL", ""),
 		PHPHost:           ambil("API_GO_PHP_HOST", ""),
+		WPBaseAPI:         ambil("WP_BASE_API", "https://syathiby.id/wp-json/wp/v2"),
+		WPBaseUpload:      ambil("WP_BASE_UPLOAD", "https://syathiby.id/wp-content/uploads"),
+		WPProxyHost:       ambil("WP_PROXY_HOST", "aplikasi.syathiby.id"),
+		WPProxyPath:       ambil("WP_PROXY_PATH", "/wordpress_images.php"),
+		WPCacheTTL:        ambilAngka("WP_CACHE_TTL", 60),
+		WPImageTTL:        ambilAngka("WP_IMAGE_TTL", 3600),
+		WPImageCacheItems: ambilAngka("WP_IMAGE_CACHE_ITEMS", 60),
 	}
 
 	if cfg.DBName == "" {

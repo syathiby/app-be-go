@@ -49,6 +49,8 @@ language; the rule above applies to this repository only.
 | Dormitory | `GET /geten/kelas/listgedungmakan.php` | ported, contract scenarios byte-identical to PHP |
 | Kiosk | `GET /tap/get_status_makan.php` | ported, 8 contract scenarios byte-identical to PHP |
 | Kiosk | `GET /tap/get_status.php` | ported, 8 contract scenarios byte-identical to PHP |
+| WordPress | `GET /geten/wordpress_proxy.php/<path>` (news feed) | ported, contract scenarios byte-identical to PHP, answered from a cache |
+| WordPress | `GET /wordpress_images.php?url=<path>` (news images) | ported, contract scenarios byte-identical to PHP, answered from a cache |
 
 Production routing: `deploy/nginx-app-be-go.conf` sends the migrated
 endpoints (attendance check-in and check-out, the staff dashboard and
@@ -192,3 +194,14 @@ there is a single source of truth.
     on and the request comes from the machine itself or a private network;
     the same rule applies in Go, otherwise the local simulation silently
     stops working after the endpoint moves.
+
+14. **The WordPress proxy answers from a cache.** `geten/wordpress_proxy.php`
+    and `wordpress_images.php` forward every request to syathiby.id, which
+    costs one to two seconds per call on the phone. The Go version keeps the
+    answer for `WP_CACHE_TTL` seconds (REST) and `WP_IMAGE_TTL` seconds
+    (images). Two details stay part of the contract: the body is passed
+    through unchanged, and because PHP escapes the slashes inside the JSON
+    the image URLs are rewritten in the escaped form as well. The address of
+    the image proxy depends on the host of the request: on localhost it points
+    to `/aplikasi/wordpress_images.php`, everywhere else to
+    `aplikasi.syathiby.id`.

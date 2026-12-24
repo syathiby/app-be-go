@@ -12,6 +12,12 @@ func Basis(r *http.Request) string {
 	return skema(r) + "://" + r.Host
 }
 
+// Skema returns the scheme the visitor really used, the same way the PHP
+// helper reads $_SERVER['HTTPS'].
+func Skema(r *http.Request) string {
+	return skema(r)
+}
+
 // Geten returns the address of the geten folder, for example
 // https://aplikasi.syathiby.id/geten. The folder sits under a different path
 // in local development (/aplikasi/geten), so the prefix is taken from the
