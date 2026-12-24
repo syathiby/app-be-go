@@ -22,6 +22,8 @@ const (
 
 	uploadPath      = "/wp-content/uploads/"
 	uploadPathEscap = `\/wp-content\/uploads\/`
+
+	batasBadan = 16 << 20
 )
 
 type Proxy struct {
@@ -49,6 +51,11 @@ type Cache struct {
 	TTL      time.Duration
 }
 
+type gagal struct {
+	Error   string `json:"error"`
+	Details string `json:"details"`
+}
+
 func NewCache(maxItems int, ttl time.Duration) *Cache {
 	return &Cache{items: map[string]*CacheItem{}, MaxItems: maxItems, TTL: ttl}
 }
@@ -65,6 +72,7 @@ func (c *Cache) Get(key string) (*CacheItem, bool) {
 	}
 	if time.Now().After(item.ExpiresAt) {
 		delete(c.items, key)
+		c.removeFromOrder(key)
 		return nil, false
 	}
 	return item, true
@@ -76,15 +84,25 @@ func (c *Cache) Put(key string, item *CacheItem) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, ok := c.items[key]; !ok {
-		c.order = append(c.order, key)
+	if _, ok := c.items[key]; ok {
+		c.removeFromOrder(key)
 	}
+	c.order = append(c.order, key)
 	item.ExpiresAt = time.Now().Add(c.TTL)
 	c.items[key] = item
 	for len(c.order) > c.MaxItems && len(c.order) > 0 {
 		palingLama := c.order[0]
 		c.order = c.order[1:]
 		delete(c.items, palingLama)
+	}
+}
+
+func (c *Cache) removeFromOrder(key string) {
+	for i, k := range c.order {
+		if k == key {
+			c.order = append(c.order[:i], c.order[i+1:]...)
+			return
+		}
 	}
 }
 
@@ -95,9 +113,10 @@ func (p *Proxy) REST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	escaped := r.URL.EscapedPath()
 	path := ""
-	if pos := strings.Index(r.URL.Path, "wordpress_proxy.php"); pos >= 0 {
-		path = strings.TrimPrefix(r.URL.Path[pos+len("wordpress_proxy.php"):], "/")
+	if pos := strings.Index(escaped, "wordpress_proxy.php"); pos >= 0 {
+		path = strings.TrimPrefix(escaped[pos+len("wordpress_proxy.php"):], "/")
 	}
 	if path == "" {
 		w.Header().Set("Content-Type", "application/json")
@@ -111,7 +130,8 @@ func (p *Proxy) REST(w http.ResponseWriter, r *http.Request) {
 		target += "?" + r.URL.RawQuery
 	}
 
-	if item, ok := p.CacheREST.Get(target); ok {
+	kunci := r.Host + "|" + alamat.Skema(r) + "|" + target
+	if item, ok := p.CacheREST.Get(kunci); ok {
 		writeItem(w, item)
 		return
 	}
@@ -131,19 +151,20 @@ func (p *Proxy) REST(w http.ResponseWriter, r *http.Request) {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, batasBadan))
 	if err != nil {
 		writeGagal(w, "Failed to connect to WordPress API", err)
 		return
 	}
 
-	contentType := resp.Header.Get("Content-Type")
 	if resp.StatusCode == http.StatusOK && len(body) > 0 {
 		body = p.gantiURLUpload(body, r)
 	}
 
-	item := &CacheItem{Status: resp.StatusCode, ContentType: contentType, Body: body}
-	p.CacheREST.Put(target, item)
+	item := &CacheItem{Status: resp.StatusCode, ContentType: "application/json", Body: body}
+	if resp.StatusCode == http.StatusOK {
+		p.CacheREST.Put(kunci, item)
+	}
 	writeItem(w, item)
 }
 
@@ -166,8 +187,9 @@ func (p *Proxy) Image(w http.ResponseWriter, r *http.Request) {
 	}
 
 	target := p.BaseUpload + "/" + strings.TrimLeft(imagePath, "/")
+	kunci := r.Host + "|" + target
 
-	if item, ok := p.CacheImage.Get(target); ok {
+	if item, ok := p.CacheImage.Get(kunci); ok {
 		writeItem(w, item)
 		return
 	}
@@ -186,14 +208,17 @@ func (p *Proxy) Image(w http.ResponseWriter, r *http.Request) {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, batasBadan))
 	if err != nil {
 		writeGagal(w, "Failed to fetch image", err)
 		return
 	}
 
-	item := &CacheItem{Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), Body: body}
-	p.CacheImage.Put(target, item)
+	contentType := resp.Header.Get("Content-Type")
+	item := &CacheItem{Status: resp.StatusCode, ContentType: contentType, Body: body}
+	if resp.StatusCode == http.StatusOK && strings.HasPrefix(contentType, "image/") {
+		p.CacheImage.Put(kunci, item)
+	}
 	writeItem(w, item)
 }
 
@@ -201,7 +226,7 @@ func (p *Proxy) client() *http.Client {
 	if p.Client != nil {
 		return p.Client
 	}
-	return http.DefaultClient
+	return &http.Client{Timeout: 30 * time.Second}
 }
 
 func (p *Proxy) gantiURLUpload(body []byte, r *http.Request) []byte {
@@ -236,7 +261,15 @@ func setCORS(w http.ResponseWriter) {
 // IsProxyPath reports whether the path belongs to the WordPress proxy, which
 // sets its own CORS headers like the PHP script does.
 func IsProxyPath(path string) bool {
-	return strings.Contains(path, "wordpress_proxy.php") || strings.HasSuffix(path, "/wordpress_images.php")
+	if strings.HasSuffix(path, "/wordpress_images.php") {
+		return true
+	}
+	pos := strings.Index(path, "wordpress_proxy.php")
+	if pos < 0 {
+		return false
+	}
+	rest := path[pos+len("wordpress_proxy.php"):]
+	return rest == "" || strings.HasPrefix(rest, "/")
 }
 
 func writeItem(w http.ResponseWriter, item *CacheItem) {
@@ -255,7 +288,7 @@ func writeGagal(w http.ResponseWriter, pesan string, err error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
-	_ = enc.Encode(map[string]string{"error": pesan, "details": err.Error()})
+	_ = enc.Encode(gagal{Error: pesan, Details: err.Error()})
 	body := bytes.TrimRight(buf.Bytes(), "\n")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadGateway)
