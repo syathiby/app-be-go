@@ -106,11 +106,7 @@ func (a *Absensi) Presence(w http.ResponseWriter, r *http.Request) {
 		a.balas(w, r, catatan, "false", "99", "Query error: "+err.Error())
 		return
 	}
-	if !jadwal.Ada {
-		a.balas(w, r, catatan, "true", "00",
-			"Tidak Bisa Absen, Tidak ada jadwal kerja untuk "+hari+". Minta admin mengisi Jenis Absensi di menu Data Pegawai.")
-		return
-	}
+	tanpaJadwal := !jadwal.Ada
 
 	gedung, err := a.ambilGedung(ctx, tipe)
 	if err != nil {
@@ -175,7 +171,11 @@ func (a *Absensi) Presence(w http.ResponseWriter, r *http.Request) {
 	var status *string
 	var idKinerja int
 	var statusTeks string
-	if jam+":00" <= batas {
+	if tanpaJadwal {
+		nilStatus := "ontime"
+		status = &nilStatus
+		statusTeks = "Tepat Waktu"
+	} else if jam+":00" <= batas {
 		nilStatus := "ontime"
 		status = &nilStatus
 		idKinerja = 1
@@ -195,19 +195,21 @@ func (a *Absensi) Presence(w http.ResponseWriter, r *http.Request) {
 
 	logPush := ""
 	if status != nil {
-		bobot, ada, err := a.bobotKinerja(ctx, idKinerja)
-		if err == nil && ada {
-			bobotTerakhir := 0
-			if user != nil {
-				bobotTerakhir = user.Kinerja + bobot
-			} else {
-				bobotTerakhir = bobot
-			}
-			_, _ = a.DB.ExecContext(ctx, `UPDATE users SET kinerja = ? WHERE phone_number = ?`, bobotTerakhir, staff)
-			_, _ = a.DB.ExecContext(ctx, `INSERT INTO laporan_kinerja
+		if !tanpaJadwal {
+			bobot, ada, err := a.bobotKinerja(ctx, idKinerja)
+			if err == nil && ada {
+				bobotTerakhir := 0
+				if user != nil {
+					bobotTerakhir = user.Kinerja + bobot
+				} else {
+					bobotTerakhir = bobot
+				}
+				_, _ = a.DB.ExecContext(ctx, `UPDATE users SET kinerja = ? WHERE phone_number = ?`, bobotTerakhir, staff)
+				_, _ = a.DB.ExecContext(ctx, `INSERT INTO laporan_kinerja
 				(staff, date, hour, id_jenis_kinerja, bobot, bobot_terakhir, status, id_store, id_groups)
 				VALUES (?, ?, ?, ?, ?, ?, '0', ?, ?)`,
-				staff, today, jam, idKinerja, bobot, bobotTerakhir, idStore, groupID)
+					staff, today, jam, idKinerja, bobot, bobotTerakhir, idStore, groupID)
+			}
 		}
 		if a.Pengirim != nil {
 			judul := "Presensi Masuk Sukses"
