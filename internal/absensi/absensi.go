@@ -197,16 +197,13 @@ func (a *Absensi) PresenNormal(w http.ResponseWriter, r *http.Request) {
 		a.balas(w, r, catatan, "false", "99", "Schedule query error")
 		return
 	}
-	if jadwal == nil {
-		a.balas(w, r, catatan, "true", "02", "Tidak Bisa Absen, Tidak ada jadwal kerja untuk "+hari,
-			balas.Field("staff", user.PhoneNumber),
-			balas.Field("date", today))
-		return
-	}
-
-	mulai := jadwal.Mulai
-	if mulai == "" {
-		mulai = jadwal.MulaiJam
+	tanpaJadwal := jadwal == nil
+	mulai := ""
+	if !tanpaJadwal {
+		mulai = jadwal.Mulai
+		if mulai == "" {
+			mulai = jadwal.MulaiJam
+		}
 	}
 
 	jarak := 0
@@ -271,7 +268,7 @@ func (a *Absensi) PresenNormal(w http.ResponseWriter, r *http.Request) {
 	sesi := idAcak(6) + "0"
 
 	status := "late"
-	if jam <= mulai {
+	if tanpaJadwal || jam <= mulai {
 		status = "ontime"
 	}
 
@@ -301,7 +298,7 @@ func (a *Absensi) PresenNormal(w http.ResponseWriter, r *http.Request) {
 		idAbsensi = 0
 	}
 
-	if sesiPertama {
+	if sesiPertama && !tanpaJadwal {
 		idKinerja := 1
 		if status == "late" {
 			idKinerja = 2
